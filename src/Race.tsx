@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { BADGES, LEVEL_CAPS } from '../shared/firered.ts'
+import { levelCap } from '../shared/firered.ts'
 import type { LogEntry, Player, RoomView } from '../shared/types.ts'
 import { PlayerSheet } from './PlayerSheet.tsx'
 import type { Act } from './RoomPage.tsx'
 import { RulesSummary } from './SettingsForm.tsx'
-import { Sprite, Window, formatMinutes, lineOf, faceDex } from './ui.tsx'
+import { BadgeRow, Sprite, Window, formatMinutes, lineOf, faceDex } from './ui.tsx'
 
 export function Race({ room, act }: { room: RoomView; act: Act }) {
   // null = comparação; senão, o jogador aberto.
@@ -30,7 +30,7 @@ export function Race({ room, act }: { room: RoomView; act: Act }) {
         ))}
       </nav>
       {open ? (
-        <PlayerSheet key={open} room={room} player={room.players.find((p) => p.id === open)!} act={open === room.me && room.status === 'running' ? act : null} />
+        <PlayerSheet key={open} room={room} player={room.players.find((p) => p.id === open)!} act={open === room.me ? act : null} />
       ) : (
         <Compare room={room} onOpen={setOpen} />
       )}
@@ -45,7 +45,7 @@ export function ranking(players: Player[]): Player[] {
     (a, b) =>
       (a.finishedAt ?? Infinity) - (b.finishedAt ?? Infinity) ||
       Number(Boolean(a.outAt)) - Number(Boolean(b.outAt)) ||
-      b.badges - a.badges ||
+      b.badges.length - a.badges.length ||
       caught(b) - caught(a) ||
       0,
   )
@@ -83,12 +83,8 @@ function Compare({ room, onOpen }: { room: RoomView; onOpen: (id: string) => voi
               {row('Situação', (p) => statusText(p, room))}
               {row('Insígnias', (p) => (
                 <span className="badges-cell">
-                  <strong>{p.badges}</strong>
-                  <span className="pips" aria-hidden="true">
-                    {BADGES.map((b, i) => (
-                      <i key={b} className={i < p.badges ? 'on' : ''} />
-                    ))}
-                  </span>
+                  <strong>{p.badges.length}</strong>
+                  <BadgeRow badges={p.badges} />
                 </span>
               ))}
               {row('Time atual', (p) => (
@@ -97,7 +93,7 @@ function Compare({ room, onOpen }: { room: RoomView; onOpen: (id: string) => voi
                     .filter((k) => k.inTeam)
                     .map((k) => {
                       const line = lineOf(k.line)
-                      const over = room.settings.levelCap && k.level > LEVEL_CAPS[p.badges]!
+                      const over = room.settings.levelCap && k.level > levelCap(p.badges)
                       return (
                         <li key={k.line}>
                           <Sprite dex={faceDex(line)} name="" size={40} />
@@ -139,7 +135,7 @@ function Compare({ room, onOpen }: { room: RoomView; onOpen: (id: string) => voi
 
 function statusText(p: Player, room: RoomView): string {
   if (p.finishedAt) return room.winnerId === p.id ? 'Ganhou' : 'Terminou'
-  if (p.outReason === 'team') return 'Eliminado'
+  if (p.outReason === 'team' || p.outReason === 'faint') return 'Eliminado'
   if (p.outReason === 'quit') return 'Desistiu'
   return 'Jogando'
 }
@@ -159,7 +155,7 @@ function logText(e: LogEntry, room: RoomView): string {
     case 'finish':
       return `${who} zerou o jogo`
     case 'out':
-      return `${who} perdeu todos os pokémon e está fora`
+      return room.settings.faint === 'eliminate' ? `${who} foi eliminado do desafio` : `${who} perdeu todos os pokémon e está fora`
     case 'quit':
       return `${who} desistiu do desafio`
     case 'draw':

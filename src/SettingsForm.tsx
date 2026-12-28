@@ -4,7 +4,8 @@ import type { FaintRule, Settings } from '../shared/types.ts'
 import { ErrorNote } from './ui.tsx'
 
 export const FAINT_LABEL: Record<FaintRule, { title: string; text: string }> = {
-  out: { title: 'Sai do desafio', text: 'O pokémon não pode mais ser usado. Quem perder todos está eliminado.' },
+  eliminate: { title: 'O jogador é eliminado', text: 'A primeira morte de qualquer pokémon encerra a run da pessoa.' },
+  out: { title: 'O pokémon é eliminado', text: 'Ele não pode mais ser usado. Quem perder todos está fora do desafio.' },
   refind: {
     title: 'Procurar de novo',
     text: 'Precisa capturar outro da mesma linha. Os que só existem uma vez no jogo saem de vez, menos o inicial.',

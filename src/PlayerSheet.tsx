@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { BADGES, HMS, LEVEL_CAPS, URN_LINES, lineHms } from '../shared/firered.ts'
+import { BADGES, HMS, URN_LINES, levelCap, lineHms, nextGym } from '../shared/firered.ts'
 import { TEAM_SIZE } from '../shared/rules.ts'
 import type { Pick, Player, RoomView } from '../shared/types.ts'
 import type { Act } from './RoomPage.tsx'
-import { Confirm, HmTags, Sprite, Stars, Window, formatMinutes, lineOf, faceDex } from './ui.tsx'
+import { SaveImport } from './SaveImport.tsx'
+import { Badge, Confirm, HmTags, Sprite, Stars, Window, formatMinutes, lineOf, faceDex } from './ui.tsx'
 
 const STATUS_TEXT = { todo: 'A procurar', ok: 'Capturado', lost: 'Procurar outro', dead: 'Fora do desafio' } as const
 
@@ -14,7 +15,7 @@ export function PlayerSheet({ room, player, act: roomAct }: { room: RoomView; pl
   const [ask, setAsk] = useState<'finish' | 'quit' | null>(null)
   const [fainting, setFainting] = useState<Pick | null>(null)
   const team = player.picks.filter((p) => p.inTeam)
-  const cap = room.settings.levelCap ? LEVEL_CAPS[player.badges]! : null
+  const cap = room.settings.levelCap ? levelCap(player.badges) : null
 
   return (
     <>
@@ -22,12 +23,11 @@ export function PlayerSheet({ room, player, act: roomAct }: { room: RoomView; pl
         <Window title="Progresso">
           <div className="badge-buttons" role="group" aria-label="Insígnias">
             {BADGES.map((badge, i) => {
-              const has = i < player.badges
-              // Tocar na última conquistada tira; em outra, marca até ela.
-              const next = i + 1 === player.badges ? i : i + 1
+              const has = player.badges.includes(i)
+              const next = has ? player.badges.filter((b) => b !== i) : [...player.badges, i]
               return (
                 <button key={badge} type="button" aria-pressed={has} disabled={!act} onClick={() => act?.({ type: 'progress', badges: next, minutes: player.minutes })}>
-                  <i />
+                  <Badge badge={i} has={has} size={44} />
                   {badge}
                 </button>
               )
@@ -36,7 +36,7 @@ export function PlayerSheet({ room, player, act: roomAct }: { room: RoomView; pl
           {cap !== null && playing && (
             <p>
               Level cap agora: <strong>{cap}</strong>
-              <span className="muted"> ({player.badges < 8 ? `ginásio ${player.badges + 1}` : 'Elite e Campeão'})</span>
+              <span className="muted"> ({nextGym(player.badges) < 8 ? `ginásio ${nextGym(player.badges) + 1}` : 'Elite e Campeão'})</span>
             </p>
           )}
           {act ? (
@@ -46,7 +46,7 @@ export function PlayerSheet({ room, player, act: roomAct }: { room: RoomView; pl
           )}
           {act && (
             <div className="row">
-              <button type="button" className="primary" disabled={player.badges < 8} onClick={() => setAsk('finish')}>
+              <button type="button" className="primary" disabled={player.badges.length < 8} onClick={() => setAsk('finish')}>
                 Zerei o jogo
               </button>
               <button type="button" className="link" onClick={() => setAsk('quit')}>
@@ -57,6 +57,7 @@ export function PlayerSheet({ room, player, act: roomAct }: { room: RoomView; pl
         </Window>
         <HmWindow player={player} act={act} />
       </div>
+      {act && <SaveImport player={player} act={act} />}
 
       <Window title="Pokémon" aside={<span className="count">Time {team.length} de {TEAM_SIZE}</span>}>
         <ul className="picks">
@@ -98,6 +99,7 @@ export function PlayerSheet({ room, player, act: roomAct }: { room: RoomView; pl
 function faintText(pick: Pick, room: RoomView): string {
   const line = lineOf(pick.line)
   const end = 'Todos da sala veem. Se foi engano, dá para desfazer.'
+  if (room.settings.faint === 'eliminate') return `Nesta sala, a primeira morte elimina você do desafio. ${end}`
   if (room.settings.faint === 'out') return `Ele sai do desafio. ${end}`
   if (room.settings.faint === 'none' || line.starter) return `Só entra na contagem de mortes. ${end}`
   if (line.once) return `Só existe um no jogo, então ele sai do desafio. ${end}`

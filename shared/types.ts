@@ -1,4 +1,4 @@
-export type FaintRule = 'out' | 'refind' | 'none'
+export type FaintRule = 'eliminate' | 'out' | 'refind' | 'none'
 
 export interface Settings {
   name: string
@@ -23,6 +23,14 @@ export interface Pick {
   deaths: number
 }
 
+/** Um pokémon do sorteio encontrado no save do jogo. */
+export interface ImportedMon {
+  line: string
+  level: number
+  nickname: string
+  inTeam: boolean
+}
+
 export interface HmHelper {
   id: string
   hm: number
@@ -33,11 +41,12 @@ export interface Player {
   id: string
   picks: Pick[]
   hms: HmHelper[]
-  badges: number
+  /** Índices das insígnias conquistadas, em ordem crescente. */
+  badges: number[]
   minutes: number
   finishedAt: number | null
   outAt: number | null
-  outReason: 'team' | 'quit' | null
+  outReason: 'team' | 'faint' | 'quit' | null
 }
 
 export interface UrnEntry {
@@ -106,7 +115,8 @@ export type Action =
   | { type: 'team'; line: string; inTeam: boolean }
   | { type: 'faint'; line: string }
   | { type: 'undoFaint'; line: string }
-  | { type: 'progress'; badges: number; minutes: number }
+  | { type: 'progress'; badges: number[]; minutes: number }
+  | { type: 'import'; badges: number[]; minutes: number; mons: ImportedMon[] }
   | { type: 'hmAdd'; hm: number; line: string }
   | { type: 'hmRemove'; id: string }
   | { type: 'finish' }

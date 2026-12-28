@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEFAULT_SETTINGS } from '../shared/rules.ts'
-import type { Action, FaintRule, RoomState, Settings } from '../shared/types.ts'
+import type { Action, FaintRule, Pick, RoomState, Settings } from '../shared/types.ts'
 import { applyAction, createRoom, currentTurn, join } from '../server/room.ts'
 
 const players = ['a', 'b', 'c', 'd']
@@ -104,7 +104,7 @@ test('morte: perder todos tira o jogador do desafio, e desfazer traz de volta', 
     applyAction(room, 'a', { type: 'faint', line: pick.line })
   }
   assert.equal(me.outReason, 'team')
-  refuses(room, 'a', { type: 'progress', badges: 1, minutes: 0 }, /fora/)
+  refuses(room, 'a', { type: 'progress', badges: [0], minutes: 0 }, /fora/)
   applyAction(room, 'a', { type: 'undoFaint', line: me.picks[0]!.line })
   assert.equal(me.outAt, null)
 })
@@ -121,7 +121,7 @@ test('quem termina primeiro ganha, e a sala fecha quando todos acabam', () => {
   const room = running()
   refuses(room, 'b', { type: 'finish' }, /8 insígnias/)
   for (const who of ['b', 'a']) {
-    applyAction(room, who, { type: 'progress', badges: 8, minutes: 60 })
+    applyAction(room, who, { type: 'progress', badges: [0, 1, 2, 3, 4, 5, 6, 7], minutes: 60 })
     applyAction(room, who, { type: 'finish' })
   }
   assert.equal(room.winnerId, 'b')
@@ -129,4 +129,38 @@ test('quem termina primeiro ganha, e a sala fecha quando todos acabam', () => {
   assert.equal(room.status, 'running')
   applyAction(room, 'd', { type: 'quit' })
   assert.equal(room.status, 'finished')
+})
+
+test('morte: com "o jogador é eliminado", a primeira tira do desafio, e desfazer reabre até a sala encerrada', () => {
+  const room = running({ faint: 'eliminate' })
+  const starters = Object.fromEntries(players.map((p) => [p, player(room, p).picks[0]!.line]))
+  for (const p of players) applyAction(room, p, { type: 'faint', line: starters[p]! })
+  assert.equal(player(room, 'a').outReason, 'faint')
+  assert.equal(room.status, 'finished')
+  applyAction(room, 'd', { type: 'undoFaint', line: starters.d! })
+  assert.deepEqual([player(room, 'd').outAt, room.status], [null, 'running'])
+})
+
+test('save: registra insígnias, tempo, capturas e time, sem ressuscitar ninguém', () => {
+  const room = running({ faint: 'refind' })
+  const me = player(room, 'a')
+  const [starter, first, second, third] = me.picks as [Pick, Pick, Pick, Pick]
+  first.line = 'pidgey'
+  applyAction(room, 'a', { type: 'caught', line: 'pidgey' })
+  applyAction(room, 'a', { type: 'faint', line: 'pidgey' })
+  const mon = { nickname: '', level: 20, inTeam: true }
+  applyAction(room, 'a', {
+    type: 'import',
+    badges: [5, 0],
+    minutes: 600,
+    mons: [{ ...mon, line: 'pidgey' }, { ...mon, line: second.line, nickname: 'Zé' }, { ...mon, line: third.line, inTeam: false }],
+  })
+  assert.deepEqual([me.badges, me.minutes], [[0, 5], 600])
+  assert.deepEqual([first.status, first.inTeam], ['lost', false])
+  assert.deepEqual([second.status, second.inTeam, second.nickname, second.level], ['ok', true, 'Zé', 20])
+  assert.deepEqual([third.status, third.inTeam], ['ok', false])
+  assert.equal(starter.inTeam, true, 'o inicial é fixo, mesmo guardado na caixa')
+
+  refuses(room, 'a', { type: 'import', badges: [], minutes: 0, mons: [{ ...mon, line: 'mewtwo' }] }, /não é seu/)
+  refuses(room, 'a', { type: 'import', badges: [8], minutes: 0, mons: [] }, /Insígnias/)
 })

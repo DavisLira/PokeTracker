@@ -150,14 +150,24 @@ export function lineHms(line: Line): number[] {
 
 export const BADGES = ['Rocha', 'Cascata', 'Trovão', 'Arco-íris', 'Alma', 'Pântano', 'Vulcão', 'Terra']
 
-/** Level cap pelo número de insígnias: o maior nível do próximo líder; com 8, o do Campeão. */
-export const LEVEL_CAPS = [14, 21, 24, 29, 43, 43, 47, 50, 63]
+/** Maior nível de cada líder, na ordem das insígnias, e o do Campeão no fim. */
+const LEVEL_CAPS = [14, 21, 24, 29, 43, 43, 47, 50, 63]
+
+/** O próximo ginásio (0 a 7), ou 8 quando só falta a Elite. Alguns podem ser vencidos fora de ordem. */
+export function nextGym(badges: number[]): number {
+  const missing = BADGES.findIndex((_, i) => !badges.includes(i))
+  return missing === -1 ? BADGES.length : missing
+}
+
+export const levelCap = (badges: number[]): number => LEVEL_CAPS[nextGym(badges)]!
 
 export const GROUP_LABEL = {
   eevee: 'só há um Eevee no jogo',
   dojo: 'só dá para escolher um Hitmon',
   fossil: 'só dá para escolher um fóssil',
 } as const
+
+export const badgeUrl = (badge: number) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/badges/${badge + 1}.png`
 
 export function spriteUrl(dex: number): string {
   return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-iii/firered-leafgreen/${dex}.png`
