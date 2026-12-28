@@ -1,0 +1,33 @@
+{
+  "name": "poketracker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node --watch server/index.ts & vite",
+    "build": "vite build",
+    "start": "node server/index.ts",
+    "test": "node --test 'test/*.test.ts'",
+    "typecheck": "tsc --noEmit",
+    "reset-senha": "node server/reset-senha.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "hono": "^5.0.6"
+  },
+  "devDependencies": {
+    "@fontsource-variable/nunito-sans": "^6.0.1",
+    "@fontsource/jersey-10": "^6.0.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

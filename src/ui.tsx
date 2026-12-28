@@ -1,0 +1,88 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { HMS, LINE, lineHms, spriteUrl, type Line, type Tier } from '../shared/firered.ts'
+
+export function Sprite({ dex, name, size = 64 }: { dex: number; name: string; size?: number }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) {
+    return (
+      <span className="sprite sprite-missing" style={{ width: size, height: size }}>
+        {name.slice(0, 3)}
+      </span>
+    )
+  }
+  return (
+    <img className="sprite" src={spriteUrl(dex)} alt={name} width={size} height={size} loading="lazy" onError={() => setFailed(true)} />
+  )
+}
+
+/** A forma que dá nome à linha: o primeiro estágio, ou a evolução escolhida do Eevee. */
+export const faceDex = (line: Line) => (line.group === 'eevee' ? line.dex.at(-1)! : line.dex[0]!)
+
+export function Stars({ tier }: { tier: Tier }) {
+  return (
+    <span className="stars" role="img" aria-label={`${tier} de 5 estrelas`}>
+      {'★'.repeat(tier)}
+      <span className="stars-off">{'★'.repeat(5 - tier)}</span>
+    </span>
+  )
+}
+
+export function HmTags({ line }: { line: Line }) {
+  const hms = lineHms(line)
+  if (hms.length === 0) return null
+  return <span className="muted">HM: {hms.map((id) => HMS.find((h) => h.id === id)?.name).join(', ')}</span>
+}
+
+export const lineOf = (id: string): Line => LINE.get(id)!
+
+export function Window({ title, aside, children, className = '' }: { title?: string; aside?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={`window ${className}`}>
+      {title && (
+        <header className="window-head">
+          <h2>{title}</h2>
+          {aside}
+        </header>
+      )}
+      {children}
+    </section>
+  )
+}
+
+/** Confirmação antes de algo que os outros vão ver ou que não dá para desfazer. */
+export function Confirm({ title, text, action, onConfirm, onClose }: { title: string; text: string; action: string; onConfirm: () => void; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => ref.current?.showModal(), [])
+  return (
+    <dialog ref={ref} className="window dialog" onClose={onClose} aria-labelledby="confirm-title">
+      <h2 id="confirm-title">{title}</h2>
+      <p>{text}</p>
+      <div className="row end">
+        <button type="button" onClick={() => ref.current?.close()}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            onConfirm()
+            ref.current?.close()
+          }}
+        >
+          {action}
+        </button>
+      </div>
+    </dialog>
+  )
+}
+
+export const ErrorNote = ({ children }: { children: ReactNode }) =>
+  children ? (
+    <p className="error" role="alert">
+      {children}
+    </p>
+  ) : null
+
+export function formatMinutes(minutes: number): string {
+  return `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}`
+}

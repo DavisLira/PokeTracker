@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { DEFAULT_SETTINGS } from '../shared/rules.ts'
+import type { Action, FaintRule, RoomState, Settings } from '../shared/types.ts'
+import { applyAction, createRoom, currentTurn, join } from '../server/room.ts'
+
+const players = ['a', 'b', 'c', 'd']
+
+function lobby(s: Partial<Settings> = {}): RoomState {
+  const room = createRoom({ ...DEFAULT_SETTINGS, name: 'Teste', ...s }, 'a')
+  for (const p of players) join(room, p)
+  return room
+}
+
+function running(s: Partial<Settings> = {}): RoomState {
+  const room = lobby(s)
+  applyAction(room, 'a', { type: 'urnFill' })
+  applyAction(room, 'a', { type: 'start' })
+  while (room.status === 'draft') applyAction(room, currentTurn(room).player.id, { type: 'draw', turn: room.turn })
+  return room
+}
+
+const refuses = (room: RoomState, who: string, action: Action, pattern: RegExp) =>
+  assert.throws(() => applyAction(room, who, action), pattern)
+const player = (room: RoomState, id: string) => room.players.find((p) => p.id === id)!
+
+test('sorteio: uma vez de cada, o inicial primeiro, e o dono pode sortear por quem faltou', () => {
+  const room = lobby()
+  refuses(room, 'b', { type: 'start' }, /dono/)
+  refuses(room, 'a', { type: 'start' }, /suficientes/)
+  applyAction(room, 'a', { type: 'urnFill' })
+  applyAction(room, 'a', { type: 'start' })
+  refuses(room, 'a', { type: 'urnAdd', line: 'zubat' }, /já começou/)
+  assert.throws(() => join(room, 'e'), /já começou/)
+
+  const guest = room.players.find((p) => p.id !== 'a' && p !== currentTurn(room).player)!
+  refuses(room, guest.id, { type: 'draw', turn: 0 }, /sua vez/)
+  applyAction(room, 'a', { type: 'draw', turn: 0 })
+  refuses(room, 'a', { type: 'draw', turn: 0 }, /já foi sorteada/)
+  assert.equal(room.players[0]!.picks[0]!.inTeam, true)
+
+  while (room.status === 'draft') applyAction(room, 'a', { type: 'draw', turn: room.turn })
+  assert.equal(room.status, 'running')
+  assert.equal(room.sealed, null)
+  assert.ok(room.players.every((p) => p.picks.length === 15))
+})
+
+test('Urna: só quem colocou ou o dono tira, e proibir trocas limpa a Urna', () => {
+  const room = lobby()
+  applyAction(room, 'b', { type: 'urnAdd', line: 'zubat' })
+  applyAction(room, 'b', { type: 'urnAdd', line: 'gastly' })
+  refuses(room, 'c', { type: 'urnRemove', line: 'zubat' }, /quem colocou/)
+  refuses(room, 'c', { type: 'urnAdd', line: 'mewtwo' }, /não vale/)
+  refuses(room, 'c', { type: 'urnAdd', line: 'squirtle' }, /não vale/)
+  applyAction(room, 'a', { type: 'settings', settings: { ...room.settings, allowTrade: false } })
+  assert.deepEqual(room.urn.map((e) => e.line), ['zubat'])
+  applyAction(room, 'a', { type: 'leave' })
+  assert.equal(room.hostId, 'b')
+})
+
+test('time: até 6, inicial fixo, só capturados', () => {
+  const room = running()
+  const me = player(room, 'a')
+  const [starter, ...rest] = me.picks.map((p) => p.line)
+  refuses(room, 'a', { type: 'team', line: starter!, inTeam: false }, /fixo/)
+  refuses(room, 'a', { type: 'team', line: rest[0]!, inTeam: true }, /Capture/)
+  for (const line of rest.slice(0, 6)) applyAction(room, 'a', { type: 'caught', line })
+  for (const line of rest.slice(0, 5)) applyAction(room, 'a', { type: 'team', line, inTeam: true })
+  refuses(room, 'a', { type: 'team', line: rest[5]!, inTeam: true }, /já tem 6/)
+  refuses(room, 'b', { type: 'caught', line: rest[0]! }, /não é seu/)
+})
+
+function faintOf(rule: FaintRule, line: string) {
+  const room = running({ faint: rule })
+  const me = player(room, 'a')
+  me.picks[1]!.line = line
+  applyAction(room, 'a', { type: 'caught', line })
+  applyAction(room, 'a', { type: 'faint', line })
+  return { room, me, pick: me.picks[1]! }
+}
+
+test('morte: cada regra da sala', () => {
+  assert.equal(faintOf('none', 'pidgey').pick.status, 'ok')
+  assert.equal(faintOf('refind', 'pidgey').pick.status, 'lost')
+  assert.equal(faintOf('refind', 'lapras').pick.status, 'dead', 'só existe um Lapras')
+  const { room, pick } = faintOf('out', 'pidgey')
+  assert.equal(pick.status, 'dead')
+  applyAction(room, 'a', { type: 'undoFaint', line: 'pidgey' })
+  assert.deepEqual([pick.status, pick.deaths], ['ok', 0])
+})
+
+test('morte: com "procurar de novo" o inicial continua no time', () => {
+  const room = running({ faint: 'refind' })
+  const starter = player(room, 'a').picks[0]!
+  applyAction(room, 'a', { type: 'faint', line: starter.line })
+  assert.deepEqual([starter.status, starter.inTeam, starter.deaths], ['ok', true, 1])
+})
+
+test('morte: perder todos tira o jogador do desafio, e desfazer traz de volta', () => {
+  const room = running({ faint: 'out', perPlayer: 3 })
+  const me = player(room, 'a')
+  for (const pick of me.picks) {
+    applyAction(room, 'a', { type: 'caught', line: pick.line })
+    applyAction(room, 'a', { type: 'faint', line: pick.line })
+  }
+  assert.equal(me.outReason, 'team')
+  refuses(room, 'a', { type: 'progress', badges: 1, minutes: 0 }, /fora/)
+  applyAction(room, 'a', { type: 'undoFaint', line: me.picks[0]!.line })
+  assert.equal(me.outAt, null)
+})
+
+test('HM: não entra na conta, pode repetir entre jogadores e precisa aprender o golpe', () => {
+  const room = running()
+  for (const who of ['a', 'b']) applyAction(room, who, { type: 'hmAdd', hm: 1, line: 'oddish' })
+  assert.equal(player(room, 'b').hms.length, 1)
+  assert.equal(player(room, 'b').picks.length, 15)
+  refuses(room, 'a', { type: 'hmAdd', hm: 3, line: 'oddish' }, /não aprende/)
+})
+
+test('quem termina primeiro ganha, e a sala fecha quando todos acabam', () => {
+  const room = running()
+  refuses(room, 'b', { type: 'finish' }, /8 insígnias/)
+  for (const who of ['b', 'a']) {
+    applyAction(room, who, { type: 'progress', badges: 8, minutes: 60 })
+    applyAction(room, who, { type: 'finish' })
+  }
+  assert.equal(room.winnerId, 'b')
+  applyAction(room, 'c', { type: 'quit' })
+  assert.equal(room.status, 'running')
+  applyAction(room, 'd', { type: 'quit' })
+  assert.equal(room.status, 'finished')
+})
