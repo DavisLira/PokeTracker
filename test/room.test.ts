@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEFAULT_SETTINGS } from '../shared/rules.ts'
+import { parseSave } from '../shared/save.ts'
 import type { Action, FaintRule, Pick, RoomState, Settings } from '../shared/types.ts'
-import { applyAction, createRoom, currentTurn, join } from '../server/room.ts'
+import { applyAction, applySave, createRoom, currentTurn, join } from '../server/room.ts'
+import { emptyFile, writeSave } from './save-file.ts'
 
 const players = ['a', 'b', 'c', 'd']
 
@@ -146,21 +148,26 @@ test('save: registra insígnias, tempo, capturas e time, sem ressuscitar ningué
   const me = player(room, 'a')
   const [starter, first, second, third] = me.picks as [Pick, Pick, Pick, Pick]
   first.line = 'pidgey'
+  second.line = 'spearow'
+  third.line = 'rattata'
   applyAction(room, 'a', { type: 'caught', line: 'pidgey' })
   applyAction(room, 'a', { type: 'faint', line: 'pidgey' })
-  const mon = { nickname: '', level: 20, inTeam: true }
-  applyAction(room, 'a', {
-    type: 'import',
+  const mon = { experience: 8000, level: 20 }
+  const file = writeSave(emptyFile(), 0, 1, {
+    hours: 10,
+    minutes: 0,
     badges: [5, 0],
-    minutes: 600,
-    mons: [{ ...mon, line: 'pidgey' }, { ...mon, line: second.line, nickname: 'Zé' }, { ...mon, line: third.line, inTeam: false }],
+    party: [{ ...mon, dex: 17, nickname: 'PIDGEOTTO' }, { ...mon, dex: 22, nickname: 'Bico' }],
+    box: [{ ...mon, dex: 19, nickname: 'RATTATA' }],
   })
-  assert.deepEqual([me.badges, me.minutes], [[0, 5], 600])
+  applySave(room, 'a', parseSave(file), 1000)
+  assert.deepEqual([me.badges, me.minutes, me.save?.at], [[0, 5], 600, 1000])
   assert.deepEqual([first.status, first.inTeam], ['lost', false])
-  assert.deepEqual([second.status, second.inTeam, second.nickname, second.level], ['ok', true, 'Zé', 20])
+  assert.deepEqual([second.status, second.inTeam, second.nickname, second.level], ['ok', true, 'Bico', 20])
   assert.deepEqual([third.status, third.inTeam], ['ok', false])
   assert.equal(starter.inTeam, true, 'o inicial é fixo, mesmo guardado na caixa')
+  assert.equal(me.save?.picks.spearow?.dex, 22)
 
-  refuses(room, 'a', { type: 'import', badges: [], minutes: 0, mons: [{ ...mon, line: 'mewtwo' }] }, /não é seu/)
-  refuses(room, 'a', { type: 'import', badges: [8], minutes: 0, mons: [] }, /Insígnias/)
+  applyAction(room, 'a', { type: 'quit' })
+  assert.throws(() => applySave(room, 'a', parseSave(file)), /fora/)
 })

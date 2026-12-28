@@ -23,12 +23,47 @@ export interface Pick {
   deaths: number
 }
 
-/** Um pokémon do sorteio encontrado no save do jogo. */
-export interface ImportedMon {
-  line: string
+/** Um pokémon lido do save. Os números são os do jogo; os nomes ficam em gamedata.ts. */
+export interface SaveMon {
+  dex: number
   level: number
+  /** Vazio quando o pokémon está com o nome da espécie. */
   nickname: string
-  inTeam: boolean
+  inParty: boolean
+  moves: number[]
+  nature: number
+  ability: number
+  item: number
+  /** HP, ataque, defesa, velocidade, ataque especial e defesa especial. */
+  stats: number[]
+  ivs: number[]
+  evs: number[]
+  place: number
+  metLevel: number
+  shiny: boolean
+}
+
+export type Pocket = 'items' | 'balls' | 'tms' | 'berries' | 'key' | 'pc'
+
+/** O que fica guardado do último save que o jogador enviou. */
+export interface SaveSnapshot {
+  at: number
+  trainer: string
+  champion: boolean
+  /** Tempo de jogo, em minutos, da primeira vitória na Elite. */
+  clearedAt: number | null
+  hallOfFame: { dex: number; level: number; nickname: string }[]
+  money: number
+  coins: number
+  dexSeen: number
+  dexCaught: number
+  trainers: number
+  stats: Record<'steps' | 'wildBattles' | 'trainerBattles' | 'captures' | 'evolutions' | 'pokecenter' | 'saves', number>
+  bag: Record<Pocket, [item: number, amount: number][]>
+  party: SaveMon[]
+  boxed: number
+  /** Os do sorteio, pela linha. */
+  picks: Record<string, SaveMon>
 }
 
 export interface HmHelper {
@@ -44,6 +79,7 @@ export interface Player {
   /** Índices das insígnias conquistadas, em ordem crescente. */
   badges: number[]
   minutes: number
+  save: SaveSnapshot | null
   finishedAt: number | null
   outAt: number | null
   outReason: 'team' | 'faint' | 'quit' | null
@@ -116,7 +152,6 @@ export type Action =
   | { type: 'faint'; line: string }
   | { type: 'undoFaint'; line: string }
   | { type: 'progress'; badges: number[]; minutes: number }
-  | { type: 'import'; badges: number[]; minutes: number; mons: ImportedMon[] }
   | { type: 'hmAdd'; hm: number; line: string }
   | { type: 'hmRemove'; id: string }
   | { type: 'finish' }

@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from '../shared/rules.ts'
 import type { RoomView } from '../shared/types.ts'
 import { createApp } from '../server/app.ts'
 import { dataDir, openDb } from '../server/db.ts'
+import { emptyFile, writeSave } from './save-file.ts'
 
 const app = createApp(openDb(':memory:'))
 
@@ -13,8 +14,8 @@ function client() {
     const res = await app.request(path, {
       method: body ? 'POST' : 'GET',
       // Origin em https e servidor em http, como atrás do proxy da Railway.
-      headers: { cookie, 'content-type': 'application/json', origin: 'https://poketracker.up.railway.app' },
-      body: body ? JSON.stringify(body) : undefined,
+      headers: { cookie, 'content-type': body instanceof Uint8Array ? 'application/octet-stream' : 'application/json', origin: 'https://poketracker.up.railway.app' },
+      body: body instanceof Uint8Array ? new Blob([new Uint8Array(body)]) : body ? JSON.stringify(body) : undefined,
     })
     cookie = res.headers.get('set-cookie')?.split(';')[0] ?? cookie
     return { status: res.status, data: (await res.json()) as any }
@@ -50,6 +51,26 @@ test('conta, sala por código, sorteio e segredo do resultado', async () => {
   assert.equal((await ana('/api/me')).data, null)
   assert.equal((await ana('/api/login', { username: 'ANA', password: 'errada-mesmo' })).status, 401)
   assert.equal((await ana('/api/login', { username: 'ANA', password: 'senha-da-ana' })).status, 200)
+})
+
+test('envio de save: lê no servidor e recusa arquivo errado', async () => {
+  const [duda, edu] = [client(), client()]
+  await duda('/api/signup', { username: 'Duda', password: 'senha-da-duda' })
+  await edu('/api/signup', { username: 'Edu', password: 'senha-do-edu' })
+  const url = `/api/rooms/${(await duda('/api/rooms', { ...DEFAULT_SETTINGS, name: 'Save', perPlayer: 2 })).data.code}`
+  const save = writeSave(emptyFile(), 0, 1, { hours: 3, minutes: 5, badges: [0], party: [], money: 777 })
+  assert.equal((await edu(`${url}/save`, save)).status, 403)
+  await edu(`${url}/join`, {})
+  assert.equal((await duda(`${url}/save`, save)).status, 409)
+  await duda(`${url}/action`, { type: 'urnFill' })
+  await duda(`${url}/action`, { type: 'start' })
+  for (let turn = 0; turn < 4; turn++) await duda(`${url}/action`, { type: 'draw', turn })
+
+  const { data } = await duda(`${url}/save`, save)
+  const me = (data as RoomView).players.find((p) => p.id === data.me)!
+  assert.deepEqual([me.minutes, me.badges, me.save?.money], [185, [0], 777])
+  assert.match((await duda(`${url}/save`, new Uint8Array(500))).data.error, /não é um save/)
+  assert.match((await duda(`${url}/save`, new Uint8Array(1_000_001))).data.error, /grande demais/)
 })
 
 test('a sala some quando o último sai', async () => {
