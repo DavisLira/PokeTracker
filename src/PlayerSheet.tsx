@@ -3,7 +3,8 @@ import { BADGES, HMS, URN_LINES, levelCap, lineHms, nextGym } from '../shared/fi
 import { TEAM_SIZE } from '../shared/rules.ts'
 import type { Pick, Player, RoomView, SaveMon } from '../shared/types.ts'
 import type { Act } from './RoomPage.tsx'
-import { MonDetails, SaveWindow } from './SaveDetails.tsx'
+import { HandWindow, MonForm, NameLists } from './HandForms.tsx'
+import { MonDetails, SaveWindow, pickDetails } from './SaveDetails.tsx'
 import { SaveImport, type SendSave } from './SaveImport.tsx'
 import { Badge, Confirm, HmTags, Sprite, Stars, Window, formatMinutes, lineOf, faceDex } from './ui.tsx'
 
@@ -13,6 +14,9 @@ const STATUS_TEXT = { todo: 'A procurar', ok: 'Capturado', lost: 'Procurar outro
 export function PlayerSheet({ room, player, act: roomAct, sendSave }: { room: RoomView; player: Player; act: Act | null; sendSave: SendSave }) {
   const playing = !player.finishedAt && !player.outAt
   const act = playing ? roomAct : null
+  // Os detalhes continuam abertos depois de terminar, para registrar a vitória.
+  const edit = player.outAt ? null : roomAct
+  const byHand = player.save?.source !== 'file'
   const [ask, setAsk] = useState<'finish' | 'quit' | null>(null)
   const [fainting, setFainting] = useState<Pick | null>(null)
   const team = player.picks.filter((p) => p.inTeam)
@@ -58,7 +62,8 @@ export function PlayerSheet({ room, player, act: roomAct, sendSave }: { room: Ro
         </Window>
         <HmWindow player={player} act={act} />
       </div>
-      {roomAct && !player.outAt && <SaveImport player={player} send={sendSave} />}
+      {edit && <NameLists />}
+      {edit && <SaveImport player={player} send={sendSave} />}
 
       <Window title="Pokémon" aside={<span className="count">Time {team.length} de {TEAM_SIZE}</span>}>
         <ul className="picks">
@@ -68,7 +73,9 @@ export function PlayerSheet({ room, player, act: roomAct, sendSave }: { room: Ro
               <PickRow
                 key={pick.line}
                 pick={pick}
-                details={player.save?.picks[pick.line]}
+                details={pickDetails(player, pick)}
+                byHand={byHand}
+                edit={edit}
                 cap={cap}
                 teamFull={team.length >= TEAM_SIZE}
                 act={act}
@@ -78,7 +85,8 @@ export function PlayerSheet({ room, player, act: roomAct, sendSave }: { room: Ro
             ))}
         </ul>
       </Window>
-      {player.save && <SaveWindow save={player.save} />}
+      {edit && byHand && <HandWindow player={player} act={edit} />}
+      {player.save && (player.save.source === 'file' || Object.values(player.save.bag).some((items) => items.length > 0)) && <SaveWindow save={player.save} />}
 
       {ask === 'finish' && (
         <Confirm title="Você venceu a Elite e o Campeão?" text="O horário fica registrado e sua run é encerrada. Não dá para desfazer." action="Sim, zerei" onConfirm={() => act?.({ type: 'finish' })} onClose={() => setAsk(null)} />
@@ -109,13 +117,13 @@ function faintText(pick: Pick, room: RoomView): string {
   return `Você vai precisar capturar outro. ${end}`
 }
 
-function PickRow({ pick, details, cap, teamFull, act, undo, onFaint }: { pick: Pick; details?: SaveMon; cap: number | null; teamFull: boolean; act: Act | null; undo: (() => void) | null; onFaint: () => void }) {
+function PickRow({ pick, details, byHand, edit, cap, teamFull, act, undo, onFaint }: { pick: Pick; details?: SaveMon; byHand: boolean; edit: Act | null; cap: number | null; teamFull: boolean; act: Act | null; undo: (() => void) | null; onFaint: () => void }) {
   const line = lineOf(pick.line)
   const [editing, setEditing] = useState(false)
   const over = cap !== null && pick.level > cap
   return (
     <li className={`pick pick-${pick.status}`}>
-      <Sprite dex={faceDex(line)} name="" />
+      <Sprite dex={details?.dex ?? faceDex(line)} name="" />
       <div className="pick-info">
         <p className="pick-name">
           <strong>{pick.nickname || line.name}</strong>
@@ -135,31 +143,17 @@ function PickRow({ pick, details, cap, teamFull, act, undo, onFaint }: { pick: P
             <MonDetails mon={details} />
           </details>
         )}
-        {editing && act && (
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const form = new FormData(e.currentTarget)
-              void act({ type: 'edit', line: pick.line, nickname: String(form.get('nickname')), level: Number(form.get('level')) }).then((ok) => ok && setEditing(false))
-            }}
-          >
-            <label>
-              Apelido
-              <input name="nickname" defaultValue={pick.nickname} maxLength={12} />
-            </label>
-            <label>
-              Nível
-              <input name="level" type="number" min={0} max={100} defaultValue={pick.level || ''} className="short" />
-            </label>
-            <button>Salvar</button>
-          </form>
-        )}
+        {editing && edit && <MonForm pick={pick} details={details} byHand={byHand} act={edit} onDone={() => setEditing(false)} />}
       </div>
       <div className="pick-actions">
         {act && (pick.status === 'todo' || pick.status === 'lost') && (
           <button type="button" onClick={() => act({ type: 'caught', line: pick.line })}>
             Capturei
+          </button>
+        )}
+        {edit && pick.status === 'ok' && (
+          <button type="button" className="link" onClick={() => setEditing(!editing)}>
+            {editing ? 'Fechar' : 'Editar'}
           </button>
         )}
         {act && pick.status === 'ok' && (
@@ -169,9 +163,6 @@ function PickRow({ pick, details, cap, teamFull, act, undo, onFaint }: { pick: P
                 {pick.inTeam ? 'Tirar do time' : 'Pôr no time'}
               </button>
             )}
-            <button type="button" className="link" onClick={() => setEditing(!editing)}>
-              {editing ? 'Fechar' : 'Editar'}
-            </button>
             <button type="button" className="link" onClick={onFaint}>
               Morreu
             </button>

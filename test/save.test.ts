@@ -78,10 +78,10 @@ test('save: golpes, natureza, habilidade, item, origem e atributos', () => {
   const gyarados = { dex: 130, nickname: 'GYARADOS', experience: 1_250_000, level: 100, personality: 3, moves: [57, 44], item: 200, evs: [6, 252, 0, 252, 0, 0], place: 91, metLevel: 15 }
   const [mon] = parseSave(writeSave(emptyFile(), 0, 1, { ...base, party: [gyarados] })).mons
   assert.deepEqual(mon!.moves.map((m) => MOVES[m]), ['Surf', 'Bite'])
-  assert.equal(NATURES[mon!.nature], 'Adamant')
-  assert.equal(ABILITIES[mon!.ability], 'Intimidate')
+  assert.equal(NATURES[mon!.nature!], 'Adamant')
+  assert.equal(ABILITIES[mon!.ability!], 'Intimidate')
   assert.equal(ITEMS[mon!.item], 'Leftovers')
-  assert.deepEqual([PLACES[mon!.place], mon!.metLevel], ['Cerulean City', 15])
+  assert.deepEqual([PLACES[mon!.place!], mon!.metLevel], ['Cerulean City', 15])
   // Os valores são os conhecidos para um Gyarados Adamant com estes EVs e IVs 31.
   assert.deepEqual(mon!.stats, [332, 383, 194, 261, 140, 236])
 })
@@ -102,7 +102,7 @@ test('save: dinheiro, mochila, Pokédex, estatísticas e time da Elite', () => {
     }),
   )
   assert.deepEqual([save.money, save.coins, save.dexCaught, save.trainers], [123_456, 9999, 3, 3])
-  assert.deepEqual([save.stats.steps, save.stats.trainerBattles, save.clearedAt], [70_000, 88, 23 * 60 + 10])
+  assert.deepEqual([save.stats!.steps, save.stats!.trainerBattles, save.clearedAt], [70_000, 88, 23 * 60 + 10])
   assert.deepEqual(save.bag, { items: [[13, 7]], key: [], balls: [[4, 20]], tms: [[289, 1]], berries: [], pc: [[13, 1]] })
   assert.deepEqual(save.hallOfFame, [pikachu, { dex: 6, level: 62, nickname: '' }])
 })

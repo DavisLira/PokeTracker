@@ -31,37 +31,52 @@ export interface SaveMon {
   nickname: string
   inParty: boolean
   moves: number[]
-  nature: number
-  ability: number
+  // O que é null não foi informado; IVs e EVs só vêm do arquivo, porque o jogo não mostra.
+  nature: number | null
+  ability: number | null
   item: number
   /** HP, ataque, defesa, velocidade, ataque especial e defesa especial. */
-  stats: number[]
-  ivs: number[]
-  evs: number[]
-  place: number
-  metLevel: number
+  stats: number[] | null
+  ivs: number[] | null
+  evs: number[] | null
+  place: number | null
+  metLevel: number | null
   shiny: boolean
 }
 
 export type Pocket = 'items' | 'balls' | 'tms' | 'berries' | 'key' | 'pc'
 
-/** O que fica guardado do último save que o jogador enviou. */
+/** O que o jogador escreve sobre um pokémon quando não tem o arquivo do save. */
+export type HandMon = Omit<SaveMon, 'level' | 'nickname' | 'inParty' | 'ivs' | 'evs'>
+
+export interface HallMon {
+  dex: number
+  level: number
+  nickname: string
+}
+
+/** O resto do progresso que dá para ver no jogo e escrever à mão. */
+export type HandProfile = Omit<SaveSnapshot, 'source' | 'at' | 'champion' | 'trainers' | 'stats' | 'bag' | 'party' | 'boxed' | 'picks'>
+
+/** Os detalhes do progresso: do último arquivo enviado, ou escritos à mão. */
 export interface SaveSnapshot {
+  source: 'file' | 'hand'
   at: number
   trainer: string
   champion: boolean
   /** Tempo de jogo, em minutos, da primeira vitória na Elite. */
   clearedAt: number | null
-  hallOfFame: { dex: number; level: number; nickname: string }[]
-  money: number
-  coins: number
-  dexSeen: number
-  dexCaught: number
-  trainers: number
-  stats: Record<'steps' | 'wildBattles' | 'trainerBattles' | 'captures' | 'evolutions' | 'pokecenter' | 'saves', number>
+  hallOfFame: HallMon[]
+  money: number | null
+  coins: number | null
+  dexSeen: number | null
+  dexCaught: number | null
+  trainers: number | null
+  stats: Record<'steps' | 'wildBattles' | 'trainerBattles' | 'captures' | 'evolutions' | 'pokecenter' | 'saves', number> | null
   bag: Record<Pocket, [item: number, amount: number][]>
+  /** Só do arquivo; à mão, o time é o que está marcado na run. */
   party: SaveMon[]
-  boxed: number
+  boxed: number | null
   /** Os do sorteio, pela linha. */
   picks: Record<string, SaveMon>
 }
@@ -147,7 +162,9 @@ export type Action =
   | { type: 'start' }
   | { type: 'draw'; turn: number }
   | { type: 'caught'; line: string }
-  | { type: 'edit'; line: string; nickname: string; level: number }
+  | { type: 'edit'; line: string; nickname: string; level: number; details?: HandMon }
+  | { type: 'profile'; profile: HandProfile }
+  | { type: 'bag'; item: number; amount: number }
   | { type: 'team'; line: string; inTeam: boolean }
   | { type: 'faint'; line: string }
   | { type: 'undoFaint'; line: string }
