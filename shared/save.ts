@@ -6,7 +6,7 @@
 // fora de ordem, cada um com o próprio checksum.
 import { BADGES, LINE } from './firered.ts'
 import { ITEMS, MOVES, SPECIES } from './gamedata.ts'
-import type { Player, Pocket, SaveMon, SaveSnapshot } from './types.ts'
+import type { HallMon, Player, Pocket, SaveMon, SaveSnapshot } from './types.ts'
 
 const SECTOR_SIZE = 0x1000
 const SECTOR_DATA = 0xf80
@@ -79,7 +79,7 @@ for (const [start, text] of [
   ;[...text].forEach((char, i) => CHARS.set(start + i, char))
 }
 
-export interface GameSave extends Omit<SaveSnapshot, 'at' | 'picks'> {
+export interface GameSave extends Omit<SaveSnapshot, 'at' | 'picks' | 'source'> {
   minutes: number
   /** Índices das insígnias em BADGES. */
   badges: number[]
@@ -169,15 +169,15 @@ function trimWrapper(file: Uint8Array): Uint8Array {
 }
 
 /** O time da última vitória na Elite, que fica nos setores 28 e 29. */
-function readHallOfFame(file: Uint8Array): SaveSnapshot['hallOfFame'] {
+function readHallOfFame(file: Uint8Array): HallMon[] {
   const start = 2 * SECTORS_PER_SLOT * SECTOR_SIZE
   if (file.length < start + 2 * SECTOR_SIZE) return []
   const sectors = [0, 1].map((i) => new DataView(file.buffer, file.byteOffset + start + i * SECTOR_SIZE, SECTOR_SIZE))
   if (sectors.some((s) => s.getUint32(0xff8, true) !== SIGNATURE)) return []
   const data = joinChunks(sectors)
-  let last: SaveSnapshot['hallOfFame'] = []
+  let last: HallMon[] = []
   for (let team = 0; team < HALL_TEAMS; team++) {
-    const mons: SaveSnapshot['hallOfFame'] = []
+    const mons: HallMon[] = []
     for (let i = 0; i < 6; i++) {
       const at = (team * 6 + i) * HALL_MON_SIZE
       const packed = data.getUint16(at + 8, true)
@@ -324,4 +324,5 @@ export function matchPicks(player: Player, save: GameSave): Record<string, SaveM
 }
 
 /** O nome da espécie com maiúscula só no começo, como no resto do site. */
-export const speciesName = (dex: number): string => NAMES[dex - 1]!.replace(/[A-Z']+/g, (word) => word[0] + word.slice(1).toLowerCase())
+export const SPECIES_NAMES = NAMES.map((name) => name.replace(/[A-Z']+/g, (word) => word[0] + word.slice(1).toLowerCase()))
+export const speciesName = (dex: number): string => SPECIES_NAMES[dex - 1]!

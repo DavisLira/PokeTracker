@@ -5,6 +5,7 @@ import { matchPicks, type GameSave } from '../shared/save.ts'
 import type { Action, LogEntry, Pick, Player, RoomState, Settings } from '../shared/types.ts'
 import { fillUrn, sealDraft, shuffle } from './draft.ts'
 import { UserError } from './errors.ts'
+import { setItem, setMon, setProfile } from './hand.ts'
 
 const LOG_LIMIT = 300
 
@@ -157,6 +158,20 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
     return
   }
 
+  // Os detalhes também podem ser escritos depois de terminar, como o time da vitória.
+  if (action.type === 'edit' || action.type === 'profile' || action.type === 'bag') {
+    if (room.status !== 'running' && room.status !== 'finished') throw new UserError('O desafio não está em andamento.', 409)
+    if (me.outAt) throw new UserError('Você está fora do desafio.', 409)
+    if (action.type === 'profile') setProfile(me, action.profile, now)
+    if (action.type === 'bag') setItem(me, action.item, action.amount, now)
+    if (action.type === 'edit') {
+      const pick = ownPick(me, action.line)
+      setDetails(pick, action)
+      if (action.details) setMon(me, pick, action.details, now)
+    }
+    return
+  }
+
   if (room.status !== 'running') throw new UserError('O desafio não está em andamento.', 409)
 
   if (me.finishedAt) throw new UserError('Você já terminou o desafio.', 409)
@@ -168,11 +183,6 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
       if (pick.status !== 'todo' && pick.status !== 'lost') return
       pick.status = 'ok'
       log('caught', { line: pick.line })
-      return
-    }
-    case 'edit': {
-      const pick = ownPick(me, action.line)
-      setDetails(pick, action)
       return
     }
     case 'team': {
@@ -257,7 +267,7 @@ export function applySave(room: RoomState, userId: string, save: GameSave, now =
   const log = logger(room, me, now)
   const { minutes, badges, mons: _all, ...rest } = save
   const picks = matchPicks(me, save)
-  me.save = { ...rest, at: now, picks }
+  me.save = { ...rest, source: 'file', at: now, picks }
   setProgress(me, { badges, minutes }, log)
 
   for (const pick of me.picks) {

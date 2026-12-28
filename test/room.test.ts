@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEFAULT_SETTINGS } from '../shared/rules.ts'
 import { parseSave } from '../shared/save.ts'
-import type { Action, FaintRule, Pick, RoomState, Settings } from '../shared/types.ts'
+import type { Action, FaintRule, HandMon, Pick, RoomState, Settings } from '../shared/types.ts'
 import { applyAction, applySave, createRoom, currentTurn, join } from '../server/room.ts'
 import { emptyFile, writeSave } from './save-file.ts'
 
@@ -170,4 +170,35 @@ test('save: registra insígnias, tempo, capturas e time, sem ressuscitar ningué
 
   applyAction(room, 'a', { type: 'quit' })
   assert.throws(() => applySave(room, 'a', parseSave(file)), /fora/)
+})
+
+test('à mão: detalhes do pokémon, progresso e mochila, até depois de terminar', () => {
+  const room = running()
+  const me = player(room, 'a')
+  me.picks[1]!.line = 'magikarp'
+  const gyarados = { dex: 130, moves: [57, 44], nature: 3, ability: 22, item: 200, stats: [332, 383, 194, 261, 140, 236], place: 91, metLevel: 15, shiny: false }
+  const edit = (details: HandMon): Action => ({ type: 'edit', line: 'magikarp', nickname: 'Rex', level: 50, details })
+  applyAction(room, 'a', edit(gyarados))
+  assert.deepEqual([me.save?.source, me.save?.picks.magikarp?.dex, me.picks[1]!.level], ['hand', 130, 50])
+  refuses(room, 'a', edit({ ...gyarados, dex: 6 }), /evolução/)
+  refuses(room, 'a', edit({ ...gyarados, moves: [9999] }), /Golpe/)
+  refuses(room, 'a', edit({ ...gyarados, ability: 66 }), /habilidade/)
+  refuses(room, 'a', edit({ ...gyarados, stats: [1, 2] }), /6 atributos/)
+
+  applyAction(room, 'a', { type: 'bag', item: 13, amount: 5 })
+  applyAction(room, 'a', { type: 'bag', item: 4, amount: 9 })
+  applyAction(room, 'a', { type: 'bag', item: 13, amount: 0 })
+  assert.deepEqual([me.save?.bag.items, me.save?.bag.balls], [[], [[4, 9]]])
+
+  applyAction(room, 'a', { type: 'progress', badges: [0, 1, 2, 3, 4, 5, 6, 7], minutes: 1500 })
+  applyAction(room, 'a', { type: 'finish' })
+  const profile = { trainer: 'DAVI', money: 5000, coins: null, dexSeen: 80, dexCaught: 30, clearedAt: 1500, hallOfFame: [{ dex: 130, level: 50, nickname: 'Rex' }] }
+  applyAction(room, 'a', { type: 'profile', profile })
+  assert.deepEqual([me.save?.money, me.save?.clearedAt, me.save?.hallOfFame.length, me.save?.bag.balls.length], [5000, 1500, 1, 1])
+  refuses(room, 'a', { type: 'profile', profile: { ...profile, hallOfFame: [{ dex: 999, level: 5, nickname: '' }] } }, /time da vitória/)
+
+  // O arquivo do save substitui o que estava à mão, e a partir daí vale só ele.
+  applySave(room, 'a', parseSave(writeSave(emptyFile(), 0, 1, { hours: 26, minutes: 0, badges: [0], party: [], money: 9 })))
+  assert.deepEqual([me.save?.source, me.save?.money], ['file', 9])
+  refuses(room, 'a', { type: 'profile', profile }, /envie o save/)
 })
