@@ -4,7 +4,7 @@ Site para organizar, sortear, acompanhar e comparar um desafio de Pokémon FireR
 
 1. Alguém cria a sala, escolhe as regras e manda o convite.
 2. Todos colocam pokémon na **Urna**, inclusive ruins para atrapalhar.
-3. O sorteio é ao vivo: cada um sorteia o inicial, depois o segundo, e assim por diante.
+3. O sorteio é ao vivo: cada um sorteia o inicial, depois o segundo, e assim por diante. No fim, o dono da sala clica em “Continuar” e o desafio começa.
 4. Durante o jogo, cada um marca capturas, time, insígnias, mortes e pokémon de HM. Quem joga em emulador pode enviar o save para preencher quase tudo de uma vez; os outros preenchem à mão. Todos veem a comparação lado a lado.
 5. Quem zerar a Elite primeiro ganha.
 

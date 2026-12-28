@@ -18,7 +18,8 @@ function running(s: Partial<Settings> = {}): RoomState {
   const room = lobby(s)
   applyAction(room, 'a', { type: 'urnFill' })
   applyAction(room, 'a', { type: 'start' })
-  while (room.status === 'draft') applyAction(room, currentTurn(room).player.id, { type: 'draw', turn: room.turn })
+  while (room.sealed) applyAction(room, currentTurn(room).player.id, { type: 'draw', turn: room.turn })
+  applyAction(room, 'a', { type: 'begin' })
   return room
 }
 
@@ -41,10 +42,16 @@ test('sorteio: uma vez de cada, o inicial primeiro, e o dono pode sortear por qu
   refuses(room, 'a', { type: 'draw', turn: 0 }, /já foi sorteada/)
   assert.equal(room.players[0]!.picks[0]!.inTeam, true)
 
-  while (room.status === 'draft') applyAction(room, 'a', { type: 'draw', turn: room.turn })
-  assert.equal(room.status, 'running')
-  assert.equal(room.sealed, null)
+  refuses(room, 'a', { type: 'begin' }, /falta sortear/)
+  while (room.sealed) applyAction(room, 'a', { type: 'draw', turn: room.turn })
   assert.ok(room.players.every((p) => p.picks.length === 15))
+
+  // Depois do último sorteio, a sala espera o dono continuar.
+  assert.deepEqual([room.status, room.startedAt], ['draft', null])
+  refuses(room, 'a', { type: 'draw', turn: room.turn }, /não está aberto/)
+  refuses(room, 'b', { type: 'begin' }, /dono/)
+  applyAction(room, 'a', { type: 'begin' })
+  assert.equal(room.status, 'running')
 })
 
 test('Urna: só quem colocou ou o dono tira, e proibir trocas limpa a Urna', () => {

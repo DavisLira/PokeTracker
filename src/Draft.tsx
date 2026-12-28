@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { RoomView } from '../shared/types.ts'
+import type { Action, RoomView } from '../shared/types.ts'
 import type { Act } from './RoomPage.tsx'
 import { Sprite, Stars, Window, lineOf, faceDex } from './ui.tsx'
 
@@ -9,6 +9,7 @@ export function Draft({ room, act }: { room: RoomView; act: Act }) {
   const n = room.players.length
   const player = room.players[room.turn % n]!
   const round = Math.floor(room.turn / n)
+  const done = room.turn === n * room.settings.perPlayer
   const mine = player.id === room.me
   const isHost = room.hostId === room.me
   const [sending, setSending] = useState(false)
@@ -23,9 +24,9 @@ export function Draft({ room, act }: { room: RoomView; act: Act }) {
     return () => clearTimeout(timer)
   }, [room.turn])
 
-  const draw = async () => {
+  const send = async (action: Action) => {
     setSending(true)
-    await act({ type: 'draw', turn: room.turn })
+    await act(action)
     setSending(false)
   }
 
@@ -55,21 +56,32 @@ export function Draft({ room, act }: { room: RoomView; act: Act }) {
           )}
         </div>
         <div className="textbox">
-          <p>
-            {hidden ? 'Sorteando…' : mine ? 'Sua vez!' : `Vez de ${who}.`}{' '}
-            {!hidden && (round === 0 ? 'Sorteio do inicial.' : `Pokémon ${round + 1} de ${room.settings.perPlayer}.`)}
-          </p>
-          {(mine || isHost) && (
-            <button type="button" className={mine ? 'primary' : ''} disabled={sending || hidden} onClick={draw}>
-              {mine ? 'Sortear' : `Sortear por ${who}`}
-            </button>
+          {hidden ? (
+            <p>Sorteando…</p>
+          ) : done ? (
+            <p>Sorteio completo! {!isHost && `Esperando ${room.names[room.hostId]} continuar.`}</p>
+          ) : (
+            <p>
+              {mine ? 'Sua vez!' : `Vez de ${who}.`} {round === 0 ? 'Sorteio do inicial.' : `Pokémon ${round + 1} de ${room.settings.perPlayer}.`}
+            </p>
           )}
+          {done
+            ? isHost && (
+                <button type="button" className="primary" disabled={sending || hidden} onClick={() => send({ type: 'begin' })}>
+                  Continuar
+                </button>
+              )
+            : (mine || isHost) && (
+                <button type="button" className={mine ? 'primary' : ''} disabled={sending || hidden} onClick={() => send({ type: 'draw', turn: room.turn })}>
+                  {mine ? 'Sortear' : `Sortear por ${who}`}
+                </button>
+              )}
         </div>
       </Window>
 
       <div className="hands">
         {room.players.map((p) => (
-          <Window key={p.id} title={room.names[p.id]} aside={<span className="count">{p.picks.length}</span>} className={p === player ? 'active' : ''}>
+          <Window key={p.id} title={room.names[p.id]} aside={<span className="count">{p.picks.length}</span>} className={!done && p === player ? 'active' : ''}>
             <ul className="hand">
               {p.picks.map((pick) => {
                 const line = lineOf(pick.line)

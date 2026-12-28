@@ -65,6 +65,7 @@ test('envio de save: lê no servidor e recusa arquivo errado', async () => {
   await duda(`${url}/action`, { type: 'urnFill' })
   await duda(`${url}/action`, { type: 'start' })
   for (let turn = 0; turn < 4; turn++) await duda(`${url}/action`, { type: 'draw', turn })
+  await duda(`${url}/action`, { type: 'begin' })
 
   const { data } = await duda(`${url}/save`, save)
   const me = (data as RoomView).players.find((p) => p.id === data.me)!
