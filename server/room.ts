@@ -35,6 +35,7 @@ function newPlayer(id: string): Player {
 
 export function createRoom(settings: Settings, hostId: string): RoomState {
   return {
+    rev: 0,
     settings,
     status: 'lobby',
     hostId,
@@ -219,8 +220,14 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
       }
       return
     }
-    case 'progress':
-      setProgress(me, action, log)
+    case 'badge': {
+      // Uma insígnia por vez: cliques seguidos não apagam uns aos outros.
+      const others = me.badges.filter((b) => b !== action.badge)
+      setBadges(me, action.has ? [...others, action.badge] : others, log)
+      return
+    }
+    case 'time':
+      setMinutes(me, action.minutes)
       return
     case 'hmAdd': {
       const line = LINE.get(action.line)
@@ -272,7 +279,8 @@ export function applySave(room: RoomState, userId: string, save: GameSave, now =
   const { minutes, badges, mons: _all, ...rest } = save
   const picks = matchPicks(me, save)
   me.save = { ...rest, source: 'file', at: now, picks }
-  setProgress(me, { badges, minutes }, log)
+  setBadges(me, badges, log)
+  setMinutes(me, minutes)
 
   for (const pick of me.picks) {
     pick.inTeam = false
@@ -289,12 +297,15 @@ export function applySave(room: RoomState, userId: string, save: GameSave, now =
   if (starter.status === 'ok' && !starter.inTeam) seatStarter(me, starter)
 }
 
-function setProgress(me: Player, { badges, minutes }: { badges: number[]; minutes: number }, log: Log): void {
-  if (!Array.isArray(badges) || !badges.every((b) => isInt(b, 0, BADGES.length - 1))) throw new UserError('Insígnias inválidas.')
-  if (!isInt(minutes, 0, 999 * 60 + 59)) throw new UserError('Tempo de jogo inválido.')
+function setBadges(me: Player, badges: number[], log: Log): void {
+  if (!badges.every((b) => isInt(b, 0, BADGES.length - 1))) throw new UserError('Insígnias inválidas.')
   const next = [...new Set(badges)].sort((a, b) => a - b)
   if (next.length !== me.badges.length) log('badge', { value: next.length })
   me.badges = next
+}
+
+function setMinutes(me: Player, minutes: number): void {
+  if (!isInt(minutes, 0, 999 * 60 + 59)) throw new UserError('Tempo de jogo inválido.')
   me.minutes = minutes
 }
 

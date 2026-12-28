@@ -116,6 +116,8 @@ export interface LogEntry {
 
 /** O que fica salvo no banco. */
 export interface RoomState {
+  /** Sobe a cada mudança salva, para o navegador ignorar respostas que chegam atrasadas. */
+  rev: number
   settings: Settings
   status: RoomStatus
   hostId: string
@@ -169,7 +171,8 @@ export type Action =
   | { type: 'team'; line: string; inTeam: boolean }
   | { type: 'faint'; line: string }
   | { type: 'undoFaint'; line: string }
-  | { type: 'progress'; badges: number[]; minutes: number }
+  | { type: 'badge'; badge: number; has: boolean }
+  | { type: 'time'; minutes: number }
   | { type: 'hmAdd'; hm: number; line: string }
   | { type: 'hmRemove'; id: string }
   | { type: 'finish' }

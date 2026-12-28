@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Action, RoomPreview, RoomView } from '../shared/types.ts'
 import { ApiError, api } from './api.ts'
 import { Draft } from './Draft.tsx'
@@ -22,7 +22,13 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
     },
     [onSignedOut],
   )
-  const refresh = useCallback(() => api.room(code).then(setRoom, fail), [code, fail])
+  /** Fica com a versão mais nova: uma resposta atrasada não desfaz o que já apareceu. */
+  const receive = useCallback(
+    (next: RoomView | RoomPreview) =>
+      setRoom((now) => (now && 'rev' in now && 'rev' in next && now.code === next.code && next.rev < now.rev ? now : next)),
+    [],
+  )
+  const refresh = useCallback(() => api.room(code).then(receive, fail), [code, receive, fail])
 
   useEffect(() => void refresh(), [refresh])
 
@@ -49,11 +55,18 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
     }
   }, [code, member, refresh])
 
-  const change = async (request: Promise<RoomView | null>) => {
+  // Uma mudança por vez, na ordem dos cliques.
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const change = (send: () => Promise<RoomView | null>) => {
+    const result = queue.current.then(() => apply(send))
+    queue.current = result
+    return result
+  }
+  const apply = async (send: () => Promise<RoomView | null>) => {
     setError('')
     try {
-      const next = await request
-      if (next) setRoom(next)
+      const next = await send()
+      if (next) receive(next)
       else navigate('/')
       return true
     } catch (e) {
@@ -63,7 +76,7 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
     }
   }
 
-  const act: Act = (action) => change(api.act(code, action))
+  const act: Act = (action) => change(() => api.act(code, action))
 
   if (missing) {
     return (
@@ -80,7 +93,7 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
       <Window title={room.name} className="narrow">
         <p>Na sala: {room.players.join(', ')}</p>
         {room.status === 'lobby' ? (
-          <button type="button" className="primary" onClick={() => api.join(code).then(setRoom, fail)}>
+          <button type="button" className="primary" onClick={() => api.join(code).then(receive, fail)}>
             Entrar na sala
           </button>
         ) : (
@@ -104,7 +117,7 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
       <h1 className="room-title">{room.settings.name}</h1>
       {room.status === 'lobby' && <Lobby room={room} act={act} />}
       {room.status === 'draft' && <Draft room={room} act={act} />}
-      {(room.status === 'running' || room.status === 'finished') && <Race room={room} act={act} sendSave={(file) => change(api.sendSave(code, file))} />}
+      {(room.status === 'running' || room.status === 'finished') && <Race room={room} act={act} sendSave={(file) => change(() => api.sendSave(code, file))} />}
     </>
   )
 }

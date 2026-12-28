@@ -25,6 +25,9 @@ function running(s: Partial<Settings> = {}): RoomState {
 
 const refuses = (room: RoomState, who: string, action: Action, pattern: RegExp) =>
   assert.throws(() => applyAction(room, who, action), pattern)
+const allBadges = (room: RoomState, who: string) => {
+  for (let badge = 0; badge < 8; badge++) applyAction(room, who, { type: 'badge', badge, has: true })
+}
 const player = (room: RoomState, id: string) => room.players.find((p) => p.id === id)!
 
 test('sorteio: uma vez de cada, o inicial primeiro, e o dono pode sortear por quem faltou', () => {
@@ -113,7 +116,7 @@ test('morte: perder todos tira o jogador do desafio, e desfazer traz de volta', 
     applyAction(room, 'a', { type: 'faint', line: pick.line })
   }
   assert.equal(me.outReason, 'team')
-  refuses(room, 'a', { type: 'progress', badges: [0], minutes: 0 }, /fora/)
+  refuses(room, 'a', { type: 'badge', badge: 0, has: true }, /fora/)
   applyAction(room, 'a', { type: 'undoFaint', line: me.picks[0]!.line })
   assert.equal(me.outAt, null)
 })
@@ -126,11 +129,22 @@ test('HM: não entra na conta, pode repetir entre jogadores e precisa aprender o
   refuses(room, 'a', { type: 'hmAdd', hm: 3, line: 'oddish' }, /não aprende/)
 })
 
+test('insígnias: cada uma muda sozinha, em qualquer ordem', () => {
+  const room = running()
+  for (const badge of [3, 0, 3]) applyAction(room, 'a', { type: 'badge', badge, has: true })
+  assert.deepEqual(player(room, 'a').badges, [0, 3])
+  applyAction(room, 'a', { type: 'time', minutes: 90 })
+  applyAction(room, 'a', { type: 'badge', badge: 0, has: false })
+  assert.deepEqual([player(room, 'a').badges, player(room, 'a').minutes], [[3], 90])
+  refuses(room, 'a', { type: 'badge', badge: 8, has: true }, /inválidas/)
+  refuses(room, 'a', { type: 'time', minutes: -1 }, /inválido/)
+})
+
 test('quem termina primeiro ganha, e a sala fecha quando todos acabam', () => {
   const room = running()
   refuses(room, 'b', { type: 'finish' }, /8 insígnias/)
   for (const who of ['b', 'a']) {
-    applyAction(room, who, { type: 'progress', badges: [0, 1, 2, 3, 4, 5, 6, 7], minutes: 60 })
+    allBadges(room, who)
     applyAction(room, who, { type: 'finish' })
   }
   assert.equal(room.winnerId, 'b')
@@ -197,7 +211,8 @@ test('à mão: detalhes do pokémon, progresso e mochila, até depois de termina
   applyAction(room, 'a', { type: 'bag', item: 13, amount: 0 })
   assert.deepEqual([me.save?.bag.items, me.save?.bag.balls], [[], [[4, 9]]])
 
-  applyAction(room, 'a', { type: 'progress', badges: [0, 1, 2, 3, 4, 5, 6, 7], minutes: 1500 })
+  allBadges(room, 'a')
+  applyAction(room, 'a', { type: 'time', minutes: 1500 })
   applyAction(room, 'a', { type: 'finish' })
   const profile = { trainer: 'DAVI', money: 5000, coins: null, dexSeen: 80, dexCaught: 30, clearedAt: 1500, hallOfFame: [{ dex: 130, level: 50, nickname: 'Rex' }] }
   applyAction(room, 'a', { type: 'profile', profile })

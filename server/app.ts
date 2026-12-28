@@ -123,6 +123,7 @@ export function createApp(db: Db, { secureCookies = false } = {}) {
   }
 
   function save(code: string, room: RoomState) {
+    room.rev++
     db.saveRoom(code, room)
     listeners.get(code)?.forEach((notify) => notify())
   }

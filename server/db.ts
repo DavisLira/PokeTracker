@@ -129,6 +129,7 @@ export function openDb(dir: string) {
 /** Completa salas de versões anteriores, em que `badges` era só a quantidade e não havia `save`. */
 function readRoom(state: string): RoomState {
   const room = JSON.parse(state) as RoomState
+  room.rev ??= 0
   for (const p of room.players) {
     if (typeof p.badges === 'number') p.badges = Array.from({ length: p.badges }, (_, i) => i)
     p.save ??= null
