@@ -16,7 +16,8 @@ Um serviço só, em TypeScript: um servidor Node (Hono) entrega o site (React + 
 | --- | --- |
 | `shared/firered.ts` | Linhas evolutivas, tiers, onde encontrar, HMs e level cap. Para mudar um tier, troque o número aqui. |
 | `shared/rules.ts` | Contas da Urna: quantos cabem por pessoa e a divisão de tiers. |
-| `shared/save.ts` | Leitura do save do FireRed (`.sav` ou `.srm`). Roda no navegador, então o arquivo não é enviado. |
+| `shared/save.ts` | Leitura do save do FireRed (`.sav`, `.srm` ou `.sps`): prévia no navegador e registro no servidor, que não guarda o arquivo. |
+| `shared/gamedata.ts` | Nomes de golpes, itens, habilidades e lugares, e atributos base, tirados do jogo. |
 | `server/draft.ts` | O sorteio. |
 | `server/room.ts` | Todas as regras da sala e da run. |
 | `src/` | As telas. |

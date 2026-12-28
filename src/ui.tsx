@@ -102,3 +102,5 @@ export const ErrorNote = ({ children }: { children: ReactNode }) =>
 export function formatMinutes(minutes: number): string {
   return `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}`
 }
+
+export const formatDate = (at: number) => new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })

@@ -1,15 +1,13 @@
 import { useState } from 'react'
 import { matchPicks, parseSave, type GameSave } from '../shared/save.ts'
-import type { ImportedMon, Player } from '../shared/types.ts'
-import type { Act } from './RoomPage.tsx'
-import { BadgeRow, ErrorNote, Sprite, Window, faceDex, formatMinutes, lineOf } from './ui.tsx'
+import type { Player } from '../shared/types.ts'
+import { BadgeRow, ErrorNote, Sprite, Window, formatMinutes, lineOf } from './ui.tsx'
 
-// O save tem 128 KB; alguns emuladores guardam um pouco mais.
-const MAX_BYTES = 1_000_000
+export type SendSave = (file: File) => Promise<boolean>
 
 /** Lê o save no navegador, mostra o que achou e só registra depois do ok. */
-export function SaveImport({ player, act }: { player: Player; act: Act }) {
-  const [found, setFound] = useState<{ save: GameSave; mons: ImportedMon[] } | null>(null)
+export function SaveImport({ player, send }: { player: Player; send: SendSave }) {
+  const [found, setFound] = useState<{ save: GameSave; file: File } | null>(null)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
 
@@ -18,9 +16,7 @@ export function SaveImport({ player, act }: { player: Player; act: Act }) {
     setError('')
     setDone(false)
     try {
-      if (file.size > MAX_BYTES) throw new Error('Este arquivo é grande demais para ser um save do FireRed.')
-      const save = parseSave(new Uint8Array(await file.arrayBuffer()))
-      setFound({ save, mons: matchPicks(player, save) })
+      setFound({ save: parseSave(new Uint8Array(await file.arrayBuffer())), file })
     } catch (e) {
       setError((e as Error).message)
     }
@@ -29,8 +25,8 @@ export function SaveImport({ player, act }: { player: Player; act: Act }) {
   return (
     <Window title="Enviar save">
       <p className="muted">
-        Escolha o arquivo .sav ou .srm do seu emulador para preencher insígnias, tempo, capturas, níveis e time de uma vez. Salve dentro do jogo antes.
-        As mortes não ficam no save, então continue marcando aqui.
+        Escolha o arquivo .sav, .srm ou .sps do seu emulador. Ele preenche insígnias, tempo, capturas, níveis e time, e leva golpes, itens, dinheiro e
+        estatísticas para a comparação. Salve dentro do jogo antes. As mortes não ficam no save, então continue marcando aqui.
       </p>
       <label>
         Arquivo do save
@@ -49,11 +45,10 @@ export function SaveImport({ player, act }: { player: Player; act: Act }) {
       {found && (
         <Found
           player={player}
-          {...found}
+          save={found.save}
           onCancel={() => setFound(null)}
           onConfirm={async () => {
-            const { save, mons } = found
-            if (await act({ type: 'import', badges: save.badges, minutes: save.minutes, mons })) {
+            if (await send(found.file)) {
               setFound(null)
               setDone(true)
             }
@@ -64,10 +59,11 @@ export function SaveImport({ player, act }: { player: Player; act: Act }) {
   )
 }
 
-function Found({ player, save, mons, onConfirm, onCancel }: { player: Player; save: GameSave; mons: ImportedMon[]; onConfirm: () => void; onCancel: () => void }) {
-  const statusOf = (line: string) => player.picks.find((p) => p.line === line)!.status
-  const usable = mons.filter((m) => statusOf(m.line) === 'todo' || statusOf(m.line) === 'ok')
-  const lost = mons.filter((m) => statusOf(m.line) === 'lost')
+function Found({ player, save, onConfirm, onCancel }: { player: Player; save: GameSave; onConfirm: () => void; onCancel: () => void }) {
+  const picks = matchPicks(player, save)
+  const inSave = player.picks.filter((p) => picks[p.line])
+  const usable = inSave.filter((p) => p.status === 'todo' || p.status === 'ok')
+  const lost = inSave.filter((p) => p.status === 'lost')
   const older = save.minutes < player.minutes || save.badges.length < player.badges.length
 
   return (
@@ -75,30 +71,35 @@ function Found({ player, save, mons, onConfirm, onCancel }: { player: Player; sa
       <h3>Encontrado no save</h3>
       {older && <p className="note warn">Este save tem menos progresso do que o registrado aqui. Confira se é o arquivo certo.</p>}
       <BadgeRow badges={save.badges} />
-      <p>Tempo de jogo: {formatMinutes(save.minutes)}</p>
+      <p>
+        Treinador {save.trainer}, com {formatMinutes(save.minutes)} de jogo
+      </p>
       {usable.length === 0 ? (
         <p>Nenhum dos seus pokémon do sorteio está neste save ainda.</p>
       ) : (
         <ul className="found-mons">
-          {usable.map((m) => (
-            <li key={m.line}>
-              <Sprite dex={faceDex(lineOf(m.line))} name="" size={40} />
-              <strong>{m.nickname || lineOf(m.line).name}</strong>
-              <span className="muted">
-                Nv. {m.level}
-                {m.inTeam && ', no time'}
-                {statusOf(m.line) === 'todo' && ', captura nova'}
-              </span>
-            </li>
-          ))}
+          {usable.map((pick) => {
+            const mon = picks[pick.line]!
+            return (
+              <li key={pick.line}>
+                <Sprite dex={mon.dex} name="" size={40} />
+                <strong>{mon.nickname || lineOf(pick.line).name}</strong>
+                <span className="muted">
+                  Nv. {mon.level}
+                  {mon.inParty && ', no time'}
+                  {pick.status === 'todo' && ', captura nova'}
+                </span>
+              </li>
+            )
+          })}
         </ul>
       )}
       {lost.length > 0 && (
         <p>
-          {lost.map((m) => lineOf(m.line).name).join(', ')}: marcado como perdido, então não muda. Se você já capturou outro, toque em “Capturei” antes de enviar.
+          {lost.map((p) => lineOf(p.line).name).join(', ')}: marcado como perdido, então não muda. Se você já capturou outro, toque em “Capturei” antes de enviar.
         </p>
       )}
-      {save.champion && <p>Você já venceu a Elite neste save. Depois de registrar, toque em “Zerei o jogo”.</p>}
+      {save.champion && !player.finishedAt && <p>Você já venceu a Elite neste save. Depois de registrar, toque em “Zerei o jogo”.</p>}
       <div className="row">
         <button type="button" className="primary" onClick={onConfirm}>
           Registrar progresso

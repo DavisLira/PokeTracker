@@ -49,10 +49,10 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
     }
   }, [code, member, refresh])
 
-  const act: Act = async (action) => {
+  const change = async (request: Promise<RoomView | null>) => {
     setError('')
     try {
-      const next = await api.act(code, action)
+      const next = await request
       if (next) setRoom(next)
       else navigate('/')
       return true
@@ -62,6 +62,8 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
       return false
     }
   }
+
+  const act: Act = (action) => change(api.act(code, action))
 
   if (missing) {
     return (
@@ -102,7 +104,7 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
       <h1 className="room-title">{room.settings.name}</h1>
       {room.status === 'lobby' && <Lobby room={room} act={act} />}
       {room.status === 'draft' && <Draft room={room} act={act} />}
-      {(room.status === 'running' || room.status === 'finished') && <Race room={room} act={act} />}
+      {(room.status === 'running' || room.status === 'finished') && <Race room={room} act={act} sendSave={(file) => change(api.sendSave(code, file))} />}
     </>
   )
 }

@@ -175,6 +175,23 @@ button.mon-in:hover:not(:disabled) { background: #ffe7df; }
 .badge-buttons button { flex-direction: column; gap: 8px; padding: 10px 4px; font-size: 0.85rem; border-color: var(--slate-light); }
 .badge-buttons button:disabled { opacity: 1; cursor: default; }
 .badge-buttons [aria-pressed='true'] { border-color: var(--gold); }
+.mon-details { display: flex; flex-wrap: wrap; gap: 12px 32px; padding: 8px 0; font-size: 0.95rem; }
+.mon-details dl { flex: 1 1 260px; margin: 0; display: grid; gap: 4px; align-content: start; }
+.mon-details dl > div { display: grid; grid-template-columns: 88px 1fr; gap: 8px; }
+.mon-details dt { color: var(--muted); font-weight: 700; }
+.mon-details dd { margin: 0; }
+.mon-details table { flex: 0 1 300px; border-collapse: collapse; }
+.mon-details th { text-align: left; font-weight: 700; color: var(--muted); }
+.mon-details th, .mon-details td { padding: 2px 12px 2px 0; }
+.mon-details td, .mon-details th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+summary { cursor: pointer; padding: 6px 0; font-weight: 700; color: var(--blue); }
+summary .sprite { vertical-align: middle; }
+.bag { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 4px 16px; }
+.compare small { color: var(--muted); }
+.compare-save { table-layout: fixed; min-width: calc(120px + var(--players) * 190px); }
+.compare-save thead td { width: 120px; }
+.compare-save .team-cell { display: grid; gap: 8px; }
+.compare-bag th, .compare-bag td { padding-top: 5px; padding-bottom: 5px; }
 .found { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-top: 12px; border-top: 1px solid var(--slate-light); }
 .found-mons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 4px 16px; width: 100%; }
 .found-mons li { display: flex; align-items: center; gap: 8px; }

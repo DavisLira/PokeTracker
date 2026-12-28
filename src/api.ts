@@ -14,12 +14,13 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
+  const isFile = body instanceof Blob
   let res: Response
   try {
     res = await fetch(`/api${path}`, {
       method: body === undefined ? 'GET' : 'POST',
-      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? {} : { 'Content-Type': isFile ? 'application/octet-stream' : 'application/json' },
+      body: body === undefined ? undefined : isFile ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError('Sem conexão com o servidor. Confira sua internet e tente de novo.', 0)
@@ -38,5 +39,6 @@ export const api = {
   createRoom: (settings: Settings) => request<RoomView>('/rooms', settings),
   room: (code: string) => request<RoomView | RoomPreview>(`/rooms/${code}`),
   join: (code: string) => request<RoomView>(`/rooms/${code}/join`, {}),
+  sendSave: (code: string, file: File) => request<RoomView>(`/rooms/${code}/save`, file),
   act: (code: string, action: Action) => request<RoomView | null>(`/rooms/${code}/action`, action),
 }

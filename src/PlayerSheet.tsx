@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { BADGES, HMS, URN_LINES, levelCap, lineHms, nextGym } from '../shared/firered.ts'
 import { TEAM_SIZE } from '../shared/rules.ts'
-import type { Pick, Player, RoomView } from '../shared/types.ts'
+import type { Pick, Player, RoomView, SaveMon } from '../shared/types.ts'
 import type { Act } from './RoomPage.tsx'
-import { SaveImport } from './SaveImport.tsx'
+import { MonDetails, SaveWindow } from './SaveDetails.tsx'
+import { SaveImport, type SendSave } from './SaveImport.tsx'
 import { Badge, Confirm, HmTags, Sprite, Stars, Window, formatMinutes, lineOf, faceDex } from './ui.tsx'
 
 const STATUS_TEXT = { todo: 'A procurar', ok: 'Capturado', lost: 'Procurar outro', dead: 'Fora do desafio' } as const
 
 /** A run de um jogador. Sem `act`, é só leitura. */
-export function PlayerSheet({ room, player, act: roomAct }: { room: RoomView; player: Player; act: Act | null }) {
+export function PlayerSheet({ room, player, act: roomAct, sendSave }: { room: RoomView; player: Player; act: Act | null; sendSave: SendSave }) {
   const playing = !player.finishedAt && !player.outAt
   const act = playing ? roomAct : null
   const [ask, setAsk] = useState<'finish' | 'quit' | null>(null)
@@ -57,7 +58,7 @@ export function PlayerSheet({ room, player, act: roomAct }: { room: RoomView; pl
         </Window>
         <HmWindow player={player} act={act} />
       </div>
-      {act && <SaveImport player={player} act={act} />}
+      {roomAct && !player.outAt && <SaveImport player={player} send={sendSave} />}
 
       <Window title="Pokémon" aside={<span className="count">Time {team.length} de {TEAM_SIZE}</span>}>
         <ul className="picks">
@@ -67,6 +68,7 @@ export function PlayerSheet({ room, player, act: roomAct }: { room: RoomView; pl
               <PickRow
                 key={pick.line}
                 pick={pick}
+                details={player.save?.picks[pick.line]}
                 cap={cap}
                 teamFull={team.length >= TEAM_SIZE}
                 act={act}
@@ -76,6 +78,7 @@ export function PlayerSheet({ room, player, act: roomAct }: { room: RoomView; pl
             ))}
         </ul>
       </Window>
+      {player.save && <SaveWindow save={player.save} />}
 
       {ask === 'finish' && (
         <Confirm title="Você venceu a Elite e o Campeão?" text="O horário fica registrado e sua run é encerrada. Não dá para desfazer." action="Sim, zerei" onConfirm={() => act?.({ type: 'finish' })} onClose={() => setAsk(null)} />
@@ -106,7 +109,7 @@ function faintText(pick: Pick, room: RoomView): string {
   return `Você vai precisar capturar outro. ${end}`
 }
 
-function PickRow({ pick, cap, teamFull, act, undo, onFaint }: { pick: Pick; cap: number | null; teamFull: boolean; act: Act | null; undo: (() => void) | null; onFaint: () => void }) {
+function PickRow({ pick, details, cap, teamFull, act, undo, onFaint }: { pick: Pick; details?: SaveMon; cap: number | null; teamFull: boolean; act: Act | null; undo: (() => void) | null; onFaint: () => void }) {
   const line = lineOf(pick.line)
   const [editing, setEditing] = useState(false)
   const over = cap !== null && pick.level > cap
@@ -126,6 +129,12 @@ function PickRow({ pick, cap, teamFull, act, undo, onFaint }: { pick: Pick; cap:
         </p>
         {(pick.status === 'todo' || pick.status === 'lost') && <p>{line.where}</p>}
         {pick.status === 'ok' && <p><HmTags line={line} /></p>}
+        {details && (
+          <details>
+            <summary>Golpes e atributos</summary>
+            <MonDetails mon={details} />
+          </details>
+        )}
         {editing && act && (
           <form
             className="row"

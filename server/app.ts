@@ -1,17 +1,21 @@
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono, type Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { csrf } from 'hono/csrf'
 import { secureHeaders } from 'hono/secure-headers'
 import { streamSSE } from 'hono/streaming'
+import { SaveError, parseSave, type GameSave } from '../shared/save.ts'
 import type { Action, RoomPreview, RoomState, RoomSummary, RoomView } from '../shared/types.ts'
 import { SESSION_DAYS, checkCredentials, hashPassword, hashToken, limiter, newToken, verifyPassword } from './auth.ts'
 import type { Db, User } from './db.ts'
 import { UserError } from './errors.ts'
-import { applyAction, createRoom, join, parseSettings } from './room.ts'
+import { applyAction, applySave, createRoom, join, parseSettings } from './room.ts'
 
 const COOKIE = 'poketracker_session'
 const PING_MS = 25_000
+// O save tem 128 KB; alguns programas guardam um pouco mais.
+const MAX_SAVE_BYTES = 1_000_000
 
 export function createApp(db: Db, { secureCookies = false } = {}) {
   const app = new Hono<{ Variables: { user: User } }>()
@@ -176,6 +180,21 @@ export function createApp(db: Db, { secureCookies = false } = {}) {
     return c.json(room.players.some((p) => p.id === me) ? view(code, room, me) : null)
   })
 
+  const saveLimit = bodyLimit({
+    maxSize: MAX_SAVE_BYTES,
+    onError: () => {
+      throw new UserError('Este arquivo é grande demais para ser um save do FireRed.')
+    },
+  })
+  app.post('/api/rooms/:code/save', saveLimit, async (c) => {
+    const game = readSave(new Uint8Array(await c.req.arrayBuffer()))
+    const { code, room } = load(c)
+    const me = c.get('user').id
+    applySave(room, me, game)
+    save(code, room)
+    return c.json(view(code, room, me))
+  })
+
   // Avisa os navegadores que a sala mudou; cada um busca o estado de novo.
   app.get('/api/rooms/:code/events', (c) => {
     const { code, room } = load(c)
@@ -208,6 +227,14 @@ export function createApp(db: Db, { secureCookies = false } = {}) {
   app.get('*', serveStatic({ path: './dist/index.html' }))
 
   return app
+}
+
+function readSave(file: Uint8Array): GameSave {
+  try {
+    return parseSave(file)
+  } catch (err) {
+    throw err instanceof SaveError ? new UserError(err.message) : err
+  }
 }
 
 async function body(c: Context): Promise<Record<string, unknown>> {

@@ -3,10 +3,12 @@ import { levelCap } from '../shared/firered.ts'
 import type { LogEntry, Player, RoomView } from '../shared/types.ts'
 import { PlayerSheet } from './PlayerSheet.tsx'
 import type { Act } from './RoomPage.tsx'
+import { SaveCompare } from './SaveDetails.tsx'
+import type { SendSave } from './SaveImport.tsx'
 import { RulesSummary } from './SettingsForm.tsx'
-import { BadgeRow, Sprite, Window, formatMinutes, lineOf, faceDex } from './ui.tsx'
+import { BadgeRow, Sprite, Window, formatDate, formatMinutes, lineOf, faceDex } from './ui.tsx'
 
-export function Race({ room, act }: { room: RoomView; act: Act }) {
+export function Race({ room, act, sendSave }: { room: RoomView; act: Act; sendSave: SendSave }) {
   // null = comparação; senão, o jogador aberto.
   const [open, setOpen] = useState<string | null>(null)
   const others = room.players.filter((p) => p.id !== room.me)
@@ -30,7 +32,7 @@ export function Race({ room, act }: { room: RoomView; act: Act }) {
         ))}
       </nav>
       {open ? (
-        <PlayerSheet key={open} room={room} player={room.players.find((p) => p.id === open)!} act={open === room.me ? act : null} />
+        <PlayerSheet key={open} room={room} player={room.players.find((p) => p.id === open)!} act={open === room.me ? act : null} sendSave={sendSave} />
       ) : (
         <Compare room={room} onOpen={setOpen} />
       )}
@@ -111,6 +113,7 @@ function Compare({ room, onOpen }: { room: RoomView; onOpen: (id: string) => voi
           </table>
         </div>
       </Window>
+      <SaveCompare room={room} players={players} />
       <div className="columns">
         <Window title="O que aconteceu">
           <ol className="log">
@@ -118,7 +121,7 @@ function Compare({ room, onOpen }: { room: RoomView; onOpen: (id: string) => voi
               <li key={`${e.at}-${i}`}>
                 <span>{logText(e, room)}</span>
                 <time className="muted" dateTime={new Date(e.at).toISOString()}>
-                  {new Date(e.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                  {formatDate(e.at)}
                 </time>
               </li>
             ))}

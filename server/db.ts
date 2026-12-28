@@ -126,11 +126,12 @@ export function openDb(dir: string) {
   }
 }
 
-/** Na primeira versão, `badges` era só a quantidade, sempre na ordem dos ginásios. */
+/** Completa salas de versões anteriores, em que `badges` era só a quantidade e não havia `save`. */
 function readRoom(state: string): RoomState {
   const room = JSON.parse(state) as RoomState
   for (const p of room.players) {
     if (typeof p.badges === 'number') p.badges = Array.from({ length: p.badges }, (_, i) => i)
+    p.save ??= null
   }
   return room
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { BADGES, HMS, LINE, lineHms } from '../shared/firered.ts'
 import { MAX_PLAYERS, TEAM_SIZE, allowedLines, urnReady } from '../shared/rules.ts'
+import { matchPicks, type GameSave } from '../shared/save.ts'
 import type { Action, LogEntry, Pick, Player, RoomState, Settings } from '../shared/types.ts'
 import { fillUrn, sealDraft, shuffle } from './draft.ts'
 import { UserError } from './errors.ts'
@@ -28,7 +29,7 @@ function isInt(value: unknown, min: number, max: number): value is number {
 }
 
 function newPlayer(id: string): Player {
-  return { id, picks: [], hms: [], badges: [], minutes: 0, finishedAt: null, outAt: null, outReason: null }
+  return { id, picks: [], hms: [], badges: [], minutes: 0, save: null, finishedAt: null, outAt: null, outReason: null }
 }
 
 export function createRoom(settings: Settings, hostId: string): RoomState {
@@ -64,19 +65,7 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
   const me = room.players.find((p) => p.id === userId)
   if (!me) throw new UserError('Você não está nesta sala.', 403)
   const isHost = room.hostId === userId
-  const log = (kind: LogEntry['kind'], extra: Partial<LogEntry> = {}) => {
-    room.log.unshift({ at: now, by: me.id, kind, ...extra })
-    room.log.length = Math.min(room.log.length, LOG_LIMIT)
-  }
-
-  const setProgress = ({ badges, minutes }: { badges: number[]; minutes: number }) => {
-    if (!Array.isArray(badges) || !badges.every((b) => isInt(b, 0, BADGES.length - 1))) throw new UserError('Insígnias inválidas.')
-    if (!isInt(minutes, 0, 999 * 60 + 59)) throw new UserError('Tempo de jogo inválido.')
-    const next = [...new Set(badges)].sort((a, b) => a - b)
-    if (next.length !== me.badges.length) log('badge', { value: next.length })
-    me.badges = next
-    me.minutes = minutes
-  }
+  const log = logger(room, me, now)
 
   switch (action.type) {
     case 'settings': {
@@ -217,26 +206,8 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
       return
     }
     case 'progress':
-      setProgress(action)
+      setProgress(me, action, log)
       return
-    case 'import': {
-      if (!Array.isArray(action.mons) || new Set(action.mons.map((m) => m?.line)).size !== action.mons.length) throw new UserError('Save inválido.')
-      if (action.mons.filter((m) => m.inTeam).length > TEAM_SIZE) throw new UserError('O time vai até 6 pokémon.')
-      setProgress(action)
-      for (const pick of me.picks) pick.inTeam = false
-      for (const mon of action.mons) {
-        const pick = ownPick(me, mon.line)
-        // Um pokémon perdido pode continuar guardado no save, então só o jogador diz se achou outro.
-        if (pick.status === 'lost' || pick.status === 'dead') continue
-        setDetails(pick, mon)
-        pick.inTeam = mon.inTeam === true
-        if (pick.status === 'todo') log('caught', { line: pick.line })
-        pick.status = 'ok'
-      }
-      const starter = me.picks.find((p) => LINE.get(p.line)!.starter)!
-      if (starter.status === 'ok' && !starter.inTeam) seatStarter(me, starter)
-      return
-    }
     case 'hmAdd': {
       const line = LINE.get(action.line)
       if (!line || line.starter || !HMS.some((h) => h.id === action.hm) || !lineHms(line).includes(action.hm)) {
@@ -266,6 +237,51 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
     default:
       throw new UserError('Ação desconhecida.')
   }
+}
+
+type Log = (kind: LogEntry['kind'], extra?: Partial<LogEntry>) => void
+
+function logger(room: RoomState, player: Player, now: number): Log {
+  return (kind, extra = {}) => {
+    room.log.unshift({ at: now, by: player.id, kind, ...extra })
+    room.log.length = Math.min(room.log.length, LOG_LIMIT)
+  }
+}
+
+/** Registra tudo que o save mostra. Também vale depois de terminar, para o save da vitória. */
+export function applySave(room: RoomState, userId: string, save: GameSave, now = Date.now()): void {
+  const me = room.players.find((p) => p.id === userId)
+  if (!me) throw new UserError('Você não está nesta sala.', 403)
+  if (room.status !== 'running' && room.status !== 'finished') throw new UserError('O desafio não está em andamento.', 409)
+  if (me.outAt) throw new UserError('Você está fora do desafio.', 409)
+  const log = logger(room, me, now)
+  const { minutes, badges, mons: _all, ...rest } = save
+  const picks = matchPicks(me, save)
+  me.save = { ...rest, at: now, picks }
+  setProgress(me, { badges, minutes }, log)
+
+  for (const pick of me.picks) {
+    pick.inTeam = false
+    const mon = picks[pick.line]
+    // Um pokémon perdido pode continuar guardado no save, então só o jogador diz se achou outro.
+    if (!mon || pick.status === 'lost' || pick.status === 'dead') continue
+    if (pick.status === 'todo') log('caught', { line: pick.line })
+    pick.status = 'ok'
+    pick.nickname = mon.nickname
+    pick.level = mon.level
+    pick.inTeam = mon.inParty
+  }
+  const starter = me.picks.find((p) => LINE.get(p.line)!.starter)!
+  if (starter.status === 'ok' && !starter.inTeam) seatStarter(me, starter)
+}
+
+function setProgress(me: Player, { badges, minutes }: { badges: number[]; minutes: number }, log: Log): void {
+  if (!Array.isArray(badges) || !badges.every((b) => isInt(b, 0, BADGES.length - 1))) throw new UserError('Insígnias inválidas.')
+  if (!isInt(minutes, 0, 999 * 60 + 59)) throw new UserError('Tempo de jogo inválido.')
+  const next = [...new Set(badges)].sort((a, b) => a - b)
+  if (next.length !== me.badges.length) log('badge', { value: next.length })
+  me.badges = next
+  me.minutes = minutes
 }
 
 function setDetails(pick: Pick, { nickname, level }: { nickname: string; level: number }): void {
