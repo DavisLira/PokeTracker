@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { HMS, LINE, lineHms, spriteUrl, type Line, type Tier } from '../shared/firered.ts'
+import { BADGES, HMS, LINE, badgeUrl, lineHms, spriteUrl, type Line, type Tier } from '../shared/firered.ts'
 
 export function Sprite({ dex, name, size = 64 }: { dex: number; name: string; size?: number }) {
   const [failed, setFailed] = useState(false)
@@ -17,6 +17,22 @@ export function Sprite({ dex, name, size = 64 }: { dex: number; name: string; si
 
 /** A forma que dá nome à linha: o primeiro estágio, ou a evolução escolhida do Eevee. */
 export const faceDex = (line: Line) => (line.group === 'eevee' ? line.dex.at(-1)! : line.dex[0]!)
+
+/** A imagem de uma insígnia; apagada quando ainda não foi conquistada. */
+export function Badge({ badge, has, size }: { badge: number; has: boolean; size: number }) {
+  return <img className={has ? 'badge' : 'badge badge-off'} src={badgeUrl(badge)} alt="" width={size} height={size} />
+}
+
+export function BadgeRow({ badges }: { badges: number[] }) {
+  const names = badges.map((b) => BADGES[b]).join(', ')
+  return (
+    <span className="badge-row" role="img" aria-label={names ? `Insígnias: ${names}` : 'Nenhuma insígnia'}>
+      {BADGES.map((name, i) => (
+        <Badge key={name} badge={i} has={badges.includes(i)} size={20} />
+      ))}
+    </span>
+  )
+}
 
 export function Stars({ tier }: { tier: Tier }) {
   return (

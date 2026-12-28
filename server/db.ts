@@ -99,7 +99,7 @@ export function openDb(dir: string) {
     },
     room(code: string): RoomState | null {
       const row = q.room.get(code) as { state: string } | undefined
-      return row ? (JSON.parse(row.state) as RoomState) : null
+      return row ? readRoom(row.state) : null
     },
     /** Salva a sala e quem está nela; uma sala sem ninguém é apagada. */
     saveRoom(code: string, room: RoomState) {
@@ -121,9 +121,18 @@ export function openDb(dir: string) {
     userRooms: (userId: string) =>
       (q.userRooms.all(userId) as { code: string; state: string }[]).map((r) => ({
         code: r.code,
-        room: JSON.parse(r.state) as RoomState,
+        room: readRoom(r.state),
       })),
   }
+}
+
+/** Na primeira versão, `badges` era só a quantidade, sempre na ordem dos ginásios. */
+function readRoom(state: string): RoomState {
+  const room = JSON.parse(state) as RoomState
+  for (const p of room.players) {
+    if (typeof p.badges === 'number') p.badges = Array.from({ length: p.badges }, (_, i) => i)
+  }
+  return room
 }
 
 export type Db = ReturnType<typeof openDb>

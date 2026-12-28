@@ -5,7 +5,7 @@ Site para organizar, sortear, acompanhar e comparar um desafio de Pokémon FireR
 1. Alguém cria a sala, escolhe as regras e manda o convite.
 2. Todos colocam pokémon na **Urna**, inclusive ruins para atrapalhar.
 3. O sorteio é ao vivo: cada um sorteia o inicial, depois o segundo, e assim por diante.
-4. Durante o jogo, cada um marca capturas, time, insígnias, mortes e pokémon de HM. Todos veem a comparação lado a lado.
+4. Durante o jogo, cada um marca capturas, time, insígnias, mortes e pokémon de HM. Quem joga em emulador pode enviar o save para preencher quase tudo de uma vez. Todos veem a comparação lado a lado.
 5. Quem zerar a Elite primeiro ganha.
 
 ## Como funciona
@@ -16,6 +16,7 @@ Um serviço só, em TypeScript: um servidor Node (Hono) entrega o site (React + 
 | --- | --- |
 | `shared/firered.ts` | Linhas evolutivas, tiers, onde encontrar, HMs e level cap. Para mudar um tier, troque o número aqui. |
 | `shared/rules.ts` | Contas da Urna: quantos cabem por pessoa e a divisão de tiers. |
+| `shared/save.ts` | Leitura do save do FireRed (`.sav` ou `.srm`). Roda no navegador, então o arquivo não é enviado. |
 | `server/draft.ts` | O sorteio. |
 | `server/room.ts` | Todas as regras da sala e da run. |
 | `src/` | As telas. |

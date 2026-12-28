@@ -12,7 +12,7 @@ export function parseSettings(input: unknown): Settings {
   const name = typeof s.name === 'string' ? s.name.trim() : ''
   if (name.length < 1 || name.length > 40) throw new UserError('Dê um nome de até 40 letras para a sala.')
   if (!isInt(s.perPlayer, 2, 40)) throw new UserError('A quantidade por pessoa vai de 2 a 40.')
-  if (s.faint !== 'out' && s.faint !== 'refind' && s.faint !== 'none') throw new UserError('Escolha o que acontece quando um pokémon morre.')
+  if (s.faint !== 'eliminate' && s.faint !== 'out' && s.faint !== 'refind' && s.faint !== 'none') throw new UserError('Escolha o que acontece quando um pokémon morre.')
   return {
     name,
     perPlayer: s.perPlayer,
@@ -28,7 +28,7 @@ function isInt(value: unknown, min: number, max: number): value is number {
 }
 
 function newPlayer(id: string): Player {
-  return { id, picks: [], hms: [], badges: 0, minutes: 0, finishedAt: null, outAt: null, outReason: null }
+  return { id, picks: [], hms: [], badges: [], minutes: 0, finishedAt: null, outAt: null, outReason: null }
 }
 
 export function createRoom(settings: Settings, hostId: string): RoomState {
@@ -67,6 +67,15 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
   const log = (kind: LogEntry['kind'], extra: Partial<LogEntry> = {}) => {
     room.log.unshift({ at: now, by: me.id, kind, ...extra })
     room.log.length = Math.min(room.log.length, LOG_LIMIT)
+  }
+
+  const setProgress = ({ badges, minutes }: { badges: number[]; minutes: number }) => {
+    if (!Array.isArray(badges) || !badges.every((b) => isInt(b, 0, BADGES.length - 1))) throw new UserError('Insígnias inválidas.')
+    if (!isInt(minutes, 0, 999 * 60 + 59)) throw new UserError('Tempo de jogo inválido.')
+    const next = [...new Set(badges)].sort((a, b) => a - b)
+    if (next.length !== me.badges.length) log('badge', { value: next.length })
+    me.badges = next
+    me.minutes = minutes
   }
 
   switch (action.type) {
@@ -141,10 +150,10 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
     }
   }
 
-  // Daqui para baixo, só o acompanhamento da própria run.
-  if (room.status !== 'running') throw new UserError('O desafio não está em andamento.', 409)
-
+  // Daqui para baixo, só o acompanhamento da própria run. Desfazer uma morte também vale
+  // com o desafio encerrado, porque a eliminação do último jogador é que o encerra.
   if (action.type === 'undoFaint') {
+    if (room.status !== 'running' && room.status !== 'finished') throw new UserError('O desafio não está em andamento.', 409)
     const pick = ownPick(me, action.line)
     if (me.finishedAt) throw new UserError('Você já terminou o desafio.', 409)
     if (me.outReason === 'quit') throw new UserError('Você saiu do desafio.', 409)
@@ -154,9 +163,12 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
     if (LINE.get(pick.line)!.starter) seatStarter(me, pick)
     me.outAt = null
     me.outReason = null
+    room.status = 'running'
     log('undo', { line: pick.line })
     return
   }
+
+  if (room.status !== 'running') throw new UserError('O desafio não está em andamento.', 409)
 
   if (me.finishedAt) throw new UserError('Você já terminou o desafio.', 409)
   if (me.outAt) throw new UserError('Você está fora do desafio.', 409)
@@ -171,10 +183,7 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
     }
     case 'edit': {
       const pick = ownPick(me, action.line)
-      if (typeof action.nickname !== 'string' || action.nickname.length > 12) throw new UserError('O apelido vai até 12 letras.')
-      if (!isInt(action.level, 0, 100)) throw new UserError('O nível vai de 0 a 100.')
-      pick.nickname = action.nickname.trim()
-      pick.level = action.level
+      setDetails(pick, action)
       return
     }
     case 'team': {
@@ -198,20 +207,34 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
       if (next === 'ok') return
       pick.status = next
       pick.inTeam = false
-      if (me.picks.every((p) => p.status === 'dead')) {
+      const eliminated = room.settings.faint === 'eliminate'
+      if (eliminated || me.picks.every((p) => p.status === 'dead')) {
         me.outAt = now
-        me.outReason = 'team'
+        me.outReason = eliminated ? 'faint' : 'team'
         log('out')
         closeIfOver(room)
       }
       return
     }
-    case 'progress': {
-      if (!isInt(action.badges, 0, BADGES.length)) throw new UserError('Número de insígnias inválido.')
-      if (!isInt(action.minutes, 0, 999 * 60 + 59)) throw new UserError('Tempo de jogo inválido.')
-      if (action.badges !== me.badges) log('badge', { value: action.badges })
-      me.badges = action.badges
-      me.minutes = action.minutes
+    case 'progress':
+      setProgress(action)
+      return
+    case 'import': {
+      if (!Array.isArray(action.mons) || new Set(action.mons.map((m) => m?.line)).size !== action.mons.length) throw new UserError('Save inválido.')
+      if (action.mons.filter((m) => m.inTeam).length > TEAM_SIZE) throw new UserError('O time vai até 6 pokémon.')
+      setProgress(action)
+      for (const pick of me.picks) pick.inTeam = false
+      for (const mon of action.mons) {
+        const pick = ownPick(me, mon.line)
+        // Um pokémon perdido pode continuar guardado no save, então só o jogador diz se achou outro.
+        if (pick.status === 'lost' || pick.status === 'dead') continue
+        setDetails(pick, mon)
+        pick.inTeam = mon.inTeam === true
+        if (pick.status === 'todo') log('caught', { line: pick.line })
+        pick.status = 'ok'
+      }
+      const starter = me.picks.find((p) => LINE.get(p.line)!.starter)!
+      if (starter.status === 'ok' && !starter.inTeam) seatStarter(me, starter)
       return
     }
     case 'hmAdd': {
@@ -228,7 +251,7 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
       me.hms = me.hms.filter((h) => h.id !== action.id)
       return
     case 'finish':
-      if (me.badges < BADGES.length) throw new UserError('Marque as 8 insígnias antes de terminar.')
+      if (me.badges.length < BADGES.length) throw new UserError('Marque as 8 insígnias antes de terminar.')
       me.finishedAt = now
       room.winnerId ??= me.id
       log('finish')
@@ -245,10 +268,17 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
   }
 }
 
+function setDetails(pick: Pick, { nickname, level }: { nickname: string; level: number }): void {
+  if (typeof nickname !== 'string' || nickname.length > 12) throw new UserError('O apelido vai até 12 letras.')
+  if (!isInt(level, 0, 100)) throw new UserError('O nível vai de 0 a 100.')
+  pick.nickname = nickname.trim()
+  pick.level = level
+}
+
 function statusAfterFaint(pick: Pick, rule: Settings['faint']): Pick['status'] {
   const line = LINE.get(pick.line)!
   if (rule === 'none') return 'ok'
-  if (rule === 'out') return 'dead'
+  if (rule === 'out' || rule === 'eliminate') return 'dead'
   // Procurar de novo: o inicial é fixo e continua; os outros únicos não têm como ser achados outra vez.
   if (line.starter) return 'ok'
   return line.once ? 'dead' : 'lost'
