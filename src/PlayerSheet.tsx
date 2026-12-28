@@ -26,18 +26,7 @@ export function PlayerSheet({ room, player, act: roomAct, sendSave }: { room: Ro
     <>
       <div className="columns">
         <Window title="Progresso">
-          <div className="badge-buttons" role="group" aria-label="Insígnias">
-            {BADGES.map((badge, i) => {
-              const has = player.badges.includes(i)
-              const next = has ? player.badges.filter((b) => b !== i) : [...player.badges, i]
-              return (
-                <button key={badge} type="button" aria-pressed={has} disabled={!act} onClick={() => act?.({ type: 'progress', badges: next, minutes: player.minutes })}>
-                  <Badge badge={i} has={has} size={44} />
-                  {badge}
-                </button>
-              )
-            })}
-          </div>
+          <BadgeButtons badges={player.badges} act={act} />
           {cap !== null && playing && (
             <p>
               Level cap agora: <strong>{cap}</strong>
@@ -45,7 +34,7 @@ export function PlayerSheet({ room, player, act: roomAct, sendSave }: { room: Ro
             </p>
           )}
           {act ? (
-            <TimeForm key={player.minutes} minutes={player.minutes} onSave={(minutes) => act({ type: 'progress', badges: player.badges, minutes })} />
+            <TimeForm key={player.minutes} minutes={player.minutes} onSave={(minutes) => act({ type: 'time', minutes })} />
           ) : (
             <p>Tempo de jogo: {player.minutes ? formatMinutes(player.minutes) : 'não informado'}</p>
           )}
@@ -175,6 +164,33 @@ function PickRow({ pick, details, byHand, edit, cap, teamFull, act, undo, onFain
         )}
       </div>
     </li>
+  )
+}
+
+/** O clique aparece na hora; o servidor confirma depois. */
+function BadgeButtons({ badges, act }: { badges: number[]; act: Act | null }) {
+  const [sending, setSending] = useState<Record<number, { has: boolean }>>({})
+
+  const toggle = async (badge: number, has: boolean) => {
+    const click = { has }
+    setSending((all) => ({ ...all, [badge]: click }))
+    await act?.({ type: 'badge', badge, has })
+    // Só o último clique em cada insígnia encerra a espera dela.
+    setSending(({ [badge]: latest, ...rest }) => (latest && latest !== click ? { ...rest, [badge]: latest } : rest))
+  }
+
+  return (
+    <div className="badge-buttons" role="group" aria-label="Insígnias">
+      {BADGES.map((name, i) => {
+        const has = sending[i]?.has ?? badges.includes(i)
+        return (
+          <button key={name} type="button" aria-pressed={has} disabled={!act} onClick={() => toggle(i, !has)}>
+            <Badge badge={i} has={has} size={44} />
+            {name}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
