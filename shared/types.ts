@@ -161,6 +161,7 @@ export type Action =
   | { type: 'urnFill' }
   | { type: 'start' }
   | { type: 'draw'; turn: number }
+  | { type: 'begin' }
   | { type: 'caught'; line: string }
   | { type: 'edit'; line: string; nickname: string; level: number; details?: HandMon }
   | { type: 'profile'; profile: HandProfile }

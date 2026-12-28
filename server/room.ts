@@ -131,13 +131,17 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
       player.picks.push({ line, status: isStarter ? 'ok' : 'todo', inTeam: isStarter, nickname: '', level: 0, deaths: 0 })
       log('draw', { by: player.id, line, value: round })
       room.turn++
-      if (room.turn === room.players.length * room.settings.perPlayer) {
-        room.status = 'running'
-        room.startedAt = now
-        room.sealed = null
-      }
+      // O desafio só começa quando o dono da sala continua, para todos verem o último sorteio.
+      if (room.turn === room.players.length * room.settings.perPlayer) room.sealed = null
       return
     }
+    case 'begin':
+      if (room.status !== 'draft') throw new UserError('O sorteio não está aberto.', 409)
+      hostOnly(isHost)
+      if (room.sealed) throw new UserError('Ainda falta sortear pokémon.', 409)
+      room.status = 'running'
+      room.startedAt = now
+      return
   }
 
   // Daqui para baixo, só o acompanhamento da própria run. Desfazer uma morte também vale
