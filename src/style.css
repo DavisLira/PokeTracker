@@ -42,7 +42,8 @@ h3 { font-size: 1.4rem; }
 .brand { display: flex; align-items: center; gap: 10px; font: 400 1.9rem/1 var(--pixel); color: #fff; text-decoration: none; text-shadow: 2px 2px 0 var(--red-dark); }
 .topbar-user { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
 .topbar .ghost { color: #fff; }
-.topbar .row { align-items: center; }
+.topbar .row { align-items: center; flex-wrap: nowrap; gap: 6px 14px; }
+.topbar-link, .topbar .ghost { white-space: nowrap; }
 
 /* Janela */
 .window { background: var(--paper); border: 3px solid var(--slate); border-radius: 10px; box-shadow: inset 0 0 0 3px var(--slate-light); padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -263,6 +264,7 @@ summary .sprite { vertical-align: middle; }
 
 @media (max-width: 640px) {
   .reveal .sprite { width: 96px; height: 96px; }
+  .topbar-user { display: none; }
   main { padding: 16px 12px 40px; gap: 16px; }
   .tier-rows li { grid-template-columns: minmax(0, 1fr); padding: 10px 0; }
   .tier-rows div { grid-template-columns: repeat(6, minmax(0, 1fr)); }

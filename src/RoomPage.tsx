@@ -73,7 +73,7 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
     try {
       const next = await send()
       if (next) receive(next)
-      else navigate('/')
+      else navigate('/salas')
       return true
     } catch (e) {
       fail(e)
@@ -88,7 +88,7 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
     return (
       <Window title="Sala não encontrada" className="narrow">
         <p>Não existe sala com o código {code}. O dono pode ter excluído, ou o convite está errado.</p>
-        <Link href="/">Voltar para suas salas</Link>
+        <Link href="/salas">Voltar para suas salas</Link>
       </Window>
     )
   }

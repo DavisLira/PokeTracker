@@ -24,7 +24,7 @@ export function App() {
 
   const enter = (user: Me) => {
     setMe(user)
-    if (path === '/entrar' || path === '/criar-conta') navigate('/')
+    if (path === '/entrar' || path === '/criar-conta') navigate('/salas')
   }
 
   const roomCode = /^\/sala\/([a-z0-9]{6})\/?$/i.exec(path)?.[1]?.toUpperCase()
@@ -32,7 +32,7 @@ export function App() {
   let page
   if (error) page = <ErrorNote>{error}</ErrorNote>
   else if (me === undefined) page = <p className="loading">Carregando…</p>
-  else if (path === '/como-funciona' || (me === null && path === '/')) page = <Landing signedIn={me !== null} />
+  else if (path === '/' || path === '/como-funciona') page = <Landing signedIn={me !== null} />
   else if (me === null) page = <Auth key={path} onDone={enter} invited={Boolean(roomCode)} creating={Boolean(roomCode) || path === '/criar-conta'} />
   else if (roomCode) page = <RoomPage key={roomCode} code={roomCode} onSignedOut={() => setMe(null)} />
   else if (path === '/nova') page = <NewRoom />
@@ -52,6 +52,9 @@ export function App() {
         )}
         {me && (
           <div className="row">
+            <Link href="/salas" className="topbar-link">
+              Suas salas
+            </Link>
             <span className="topbar-user">{me.username}</span>
             <button type="button" className="ghost" onClick={logout}>
               Sair
@@ -62,7 +65,7 @@ export function App() {
       <main>{page}</main>
       <footer>
         <p>
-          <Link href="/como-funciona">Como funciona</Link>
+          <Link href="/">Como funciona</Link>
         </p>
         <p>Projeto de fãs, sem ligação com a Nintendo. Sprites do PokeAPI.</p>
       </footer>
