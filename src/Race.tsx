@@ -11,6 +11,7 @@ import { BadgeRow, Sprite, Window, formatDate, formatMinutes, lineOf, monName } 
 export function Race({ room, act, sendSave }: { room: RoomView; act: Act; sendSave: SendSave }) {
   // null = comparação; senão, o jogador aberto.
   const [open, setOpen] = useState<string | null>(null)
+  const shown = room.players.find((p) => p.id === open)
   const others = room.players.filter((p) => p.id !== room.me)
   const tabs = [{ id: null, label: 'Comparar' }, { id: room.me, label: 'Minha run' }, ...others.map((p) => ({ id: p.id, label: room.names[p.id]! }))]
 
@@ -26,13 +27,13 @@ export function Race({ room, act, sendSave }: { room: RoomView; act: Act; sendSa
       )}
       <nav className="tabs" aria-label="Partes do desafio">
         {tabs.map((t) => (
-          <button key={t.label} type="button" aria-current={open === t.id ? 'page' : undefined} onClick={() => setOpen(t.id)}>
+          <button key={t.label} type="button" aria-current={(shown?.id ?? null) === t.id ? 'page' : undefined} onClick={() => setOpen(t.id)}>
             {t.label}
           </button>
         ))}
       </nav>
-      {open ? (
-        <PlayerSheet key={open} room={room} player={room.players.find((p) => p.id === open)!} act={open === room.me ? act : null} sendSave={sendSave} />
+      {shown ? (
+        <PlayerSheet key={shown.id} room={room} player={shown} act={shown.id === room.me ? act : null} sendSave={sendSave} />
       ) : (
         <Compare room={room} onOpen={setOpen} />
       )}
@@ -164,6 +165,12 @@ function logText(e: LogEntry, room: RoomView): string {
       return room.settings.faint === 'eliminate' ? `${who} foi eliminado do desafio` : `${who} perdeu todos os pokémon e está fora`
     case 'quit':
       return `${who} desistiu do desafio`
+    case 'left':
+      return `${who} saiu da sala`
+    case 'kicked':
+      return `${who} foi expulso da sala`
+    case 'host':
+      return `${who} agora é o dono da sala`
     case 'outside':
       return `${who} está com ${e.value} ${e.value === 1 ? 'espécie que não podia' : 'espécies que não podia'} capturar`
     case 'draw':

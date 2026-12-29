@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { api, type Me } from './api.ts'
 import { ErrorNote, Sprite, Window } from './ui.tsx'
 
-export function Auth({ onDone, invited }: { onDone: (me: Me) => void; invited: boolean }) {
-  const [creating, setCreating] = useState(invited)
+export function Auth({ onDone, invited, creating: startCreating }: { onDone: (me: Me) => void; invited: boolean; creating: boolean }) {
+  const [creating, setCreating] = useState(startCreating)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 

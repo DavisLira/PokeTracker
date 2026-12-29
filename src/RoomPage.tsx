@@ -4,6 +4,7 @@ import { ApiError, api } from './api.ts'
 import { Draft } from './Draft.tsx'
 import { Lobby } from './Lobby.tsx'
 import { Race } from './Race.tsx'
+import { RoomMenu } from './RoomMenu.tsx'
 import { Link, navigate } from './router.tsx'
 import { ErrorNote, Window } from './ui.tsx'
 
@@ -17,7 +18,10 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
   const fail = useCallback(
     (e: unknown) => {
       if (e instanceof ApiError && e.status === 401) onSignedOut()
-      if (e instanceof ApiError && e.status === 404) setMissing(true)
+      if (e instanceof ApiError && e.status === 404) {
+        setMissing(true)
+        setRoom(null)
+      }
       setError((e as Error).message)
     },
     [onSignedOut],
@@ -35,6 +39,8 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
   // Ao vivo: o servidor avisa que mudou e a página busca de novo. Com a aba
   // escondida a conexão fecha, para o servidor poder dormir quando ninguém usa.
   const member = room !== null && !('preview' in room)
+  const wasMember = useRef(false)
+  if (member) wasMember.current = true
   useEffect(() => {
     if (!member) return
     let source: EventSource | null = null
@@ -81,7 +87,7 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
   if (missing) {
     return (
       <Window title="Sala não encontrada" className="narrow">
-        <p>Não existe sala com o código {code}. Confira com quem mandou o convite.</p>
+        <p>Não existe sala com o código {code}. O dono pode ter excluído, ou o convite está errado.</p>
         <Link href="/">Voltar para suas salas</Link>
       </Window>
     )
@@ -91,6 +97,7 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
   if ('preview' in room) {
     return (
       <Window title={room.name} className="narrow">
+        {wasMember.current && <p className="warn">Você não está mais nesta sala.</p>}
         <p>Na sala: {room.players.join(', ')}</p>
         {room.status === 'lobby' ? (
           <button type="button" className="primary" onClick={() => api.join(code).then(receive, fail)}>
@@ -114,7 +121,10 @@ export function RoomPage({ code, onSignedOut }: { code: string; onSignedOut: () 
           </button>
         </div>
       )}
-      <h1 className="room-title">{room.settings.name}</h1>
+      <div className="room-head">
+        <h1 className="room-title">{room.settings.name}</h1>
+        <RoomMenu room={room} act={act} />
+      </div>
       {room.status === 'lobby' && <Lobby room={room} act={act} />}
       {room.status === 'draft' && <Draft room={room} act={act} />}
       {(room.status === 'running' || room.status === 'finished') && <Race room={room} act={act} sendSave={(file) => change(() => api.sendSave(code, file))} />}

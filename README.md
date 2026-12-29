@@ -8,6 +8,8 @@ Site para organizar, sortear, acompanhar e comparar um desafio de Pokémon FireR
 4. Durante o jogo, cada um marca capturas, time, insígnias, mortes e pokémon de HM. Quem joga em emulador pode enviar o save para preencher quase tudo de uma vez; os outros preenchem à mão. Todos veem a comparação lado a lado.
 5. Quem zerar a Elite primeiro ganha.
 
+Em qualquer fase, cada um pode sair da sala. O dono também pode expulsar alguém, passar a sala para outra pessoa e excluir a sala.
+
 ## Como funciona
 
 Um serviço só, em TypeScript: um servidor Node (Hono) entrega o site (React + Vite), a API e os avisos ao vivo, e guarda tudo em um arquivo SQLite.

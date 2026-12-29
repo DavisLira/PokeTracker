@@ -74,6 +74,22 @@ test('envio de save: lê no servidor e recusa arquivo errado', async () => {
   assert.match((await duda(`${url}/save`, new Uint8Array(1_000_001))).data.error, /grande demais/)
 })
 
+test('excluir a sala apaga para todos, e quem sai continua com nome no histórico', async () => {
+  const [gil, hugo] = [client(), client()]
+  await gil('/api/signup', { username: 'Gil', password: 'senha-do-gil' })
+  const hugoId = (await hugo('/api/signup', { username: 'Hugo', password: 'senha-do-hugo' })).data.id
+  const url = `/api/rooms/${(await gil('/api/rooms', { ...DEFAULT_SETTINGS, name: 'Fim', perPlayer: 2 })).data.code}`
+  await hugo(`${url}/join`, {})
+  await gil(`${url}/action`, { type: 'urnFill' })
+  await gil(`${url}/action`, { type: 'start' })
+  const { data } = await gil(`${url}/action`, { type: 'kick', playerId: hugoId })
+  assert.deepEqual([data.players.length, data.names[hugoId]], [1, 'Hugo'])
+  assert.equal((await hugo(url)).data.preview, true)
+  assert.equal((await gil(`${url}/action`, { type: 'delete' })).data, null)
+  assert.equal((await gil(url)).status, 404)
+  assert.deepEqual((await gil('/api/rooms')).data, [])
+})
+
 test('a sala some quando o último sai', async () => {
   const caio = client()
   await caio('/api/signup', { username: 'Caio', password: 'senha-do-caio' })

@@ -29,11 +29,6 @@ export function Lobby({ room, act }: { room: RoomView; act: Act }) {
                 <strong>{room.names[p.id]}</strong>
                 {p.id === room.hostId && <span className="muted">dono da sala</span>}
                 <span className="muted">{room.urn.filter((e) => e.by === p.id).length} na Urna</span>
-                {isHost && p.id !== room.me && (
-                  <button type="button" className="link" onClick={() => act({ type: 'kick', playerId: p.id })}>
-                    Remover
-                  </button>
-                )}
               </li>
             ))}
           </ul>
@@ -43,9 +38,6 @@ export function Lobby({ room, act }: { room: RoomView; act: Act }) {
               {copied ? 'Copiado' : 'Copiar convite'}
             </button>
           </p>
-          <button type="button" className="link" onClick={() => act({ type: 'leave' })}>
-            Sair da sala
-          </button>
         </Window>
 
         <Window

@@ -108,11 +108,14 @@ export function createApp(db: Db, { secureCookies = false } = {}) {
   app.use('/api/rooms', requireUser)
   app.use('/api/rooms/*', requireUser)
 
-  const namesOf = (room: RoomState) => Object.fromEntries(room.players.map((p) => [p.id, db.userName(p.id)]))
+  const namesOf = (ids: Iterable<string>) => Object.fromEntries([...new Set(ids)].map((id) => [id, db.userName(id)]))
+  const playersOf = (room: RoomState) => room.players.map((p) => db.userName(p.id))
 
   function view(code: string, room: RoomState, me: string): RoomView {
     const { sealed: _secret, ...rest } = room
-    return { ...rest, code, me, names: namesOf(room) }
+    // Quem saiu ainda aparece no histórico, na Urna e como vencedor.
+    const ids = [...room.players.map((p) => p.id), ...room.log.map((e) => e.by), ...room.urn.flatMap((e) => e.by ?? []), ...(room.winnerId ? [room.winnerId] : [])]
+    return { ...rest, code, me, names: namesOf(ids) }
   }
 
   function load(c: Context): { code: string; room: RoomState } {
@@ -133,7 +136,7 @@ export function createApp(db: Db, { secureCookies = false } = {}) {
       code,
       name: room.settings.name,
       status: room.status,
-      players: Object.values(namesOf(room)),
+      players: playersOf(room),
       winner: room.winnerId && db.userName(room.winnerId),
     }))
     return c.json(rooms)
@@ -158,7 +161,7 @@ export function createApp(db: Db, { secureCookies = false } = {}) {
       preview: true,
       name: room.settings.name,
       status: room.status,
-      players: Object.values(namesOf(room)),
+      players: playersOf(room),
     }
     return c.json(preview)
   })
