@@ -6,7 +6,7 @@
 // fora de ordem, cada um com o próprio checksum.
 import { BADGES, LINE } from './firered.ts'
 import { ITEMS, MOVES, SPECIES } from './gamedata.ts'
-import type { HallMon, Player, Pocket, SaveMon, SaveSnapshot } from './types.ts'
+import type { HallMon, OutsideMon, Player, Pocket, SaveMon, SaveSnapshot } from './types.ts'
 
 const SECTOR_SIZE = 0x1000
 const SECTOR_DATA = 0xf80
@@ -79,7 +79,7 @@ for (const [start, text] of [
   ;[...text].forEach((char, i) => CHARS.set(start + i, char))
 }
 
-export interface GameSave extends Omit<SaveSnapshot, 'at' | 'picks' | 'source'> {
+export interface GameSave extends Omit<SaveSnapshot, 'at' | 'picks' | 'outside' | 'source'> {
   minutes: number
   /** Índices das insígnias em BADGES. */
   badges: number[]
@@ -313,14 +313,36 @@ function experienceFor(curve: string, n: number): number {
 /** Os pokémon do save que são do sorteio deste jogador, por linha: o do time, ou o de maior nível. */
 export function matchPicks(player: Player, save: GameSave): Record<string, SaveMon> {
   const found: Record<string, SaveMon> = {}
-  for (const { line } of player.picks) {
+  for (const { line, deaths } of player.picks) {
     const { dex } = LINE.get(line)!
     const [mon] = save.mons
       .filter((m) => dex.includes(m.dex))
-      .sort((a, b) => Number(b.inParty) - Number(a.inParty) || b.level - a.level)
+      .sort((a, b) => {
+        const party = Number(b.inParty) - Number(a.inParty)
+        const level = b.level - a.level
+        // O principal é o de maior nível. Mas, depois de uma morte, o que morreu pode
+        // continuar numa caixa, então vale primeiro o que está no time.
+        return deaths > 0 ? party || level : level || party
+      })
     if (mon) found[line] = mon
   }
   return found
+}
+
+/** O que está no save, no time ou nas caixas, sem ser de nenhuma linha do jogador. */
+export function outsideOf(player: Player, save: GameSave): OutsideMon[] {
+  const own = new Set(player.picks.flatMap((p) => LINE.get(p.line)!.dex))
+  return save.mons.filter((m) => !own.has(m.dex)).map(({ dex, level, inParty }) => ({ dex, level, inParty }))
+}
+
+/**
+ * Os que não podiam ser capturados. Valem os marcados para HM e o que um NPC pede em
+ * troca de um pokémon do sorteio, enquanto a troca não foi feita.
+ */
+export function notAllowed(player: Player, outside: OutsideMon[]): OutsideMon[] {
+  const swaps = player.picks.filter((p) => p.status === 'todo').map((p) => LINE.get(p.line)!.swap)
+  const allowed = new Set([...player.hms.map((h) => h.line), ...swaps].flatMap((id) => (id ? LINE.get(id)!.dex : [])))
+  return outside.filter((m) => !allowed.has(m.dex))
 }
 
 /** O nome da espécie com maiúscula só no começo, como no resto do site. */

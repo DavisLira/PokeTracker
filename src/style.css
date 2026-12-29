@@ -200,6 +200,9 @@ summary .sprite { vertical-align: middle; }
 .found { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-top: 12px; border-top: 1px solid var(--slate-light); }
 .found-mons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 4px 16px; width: 100%; }
 .found-mons li { display: flex; align-items: center; gap: 8px; }
+.warn .found-mons { color: var(--ink); }
+.warn .muted { color: inherit; }
+.warn > :last-child { margin-bottom: 0; }
 .hms li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
 .hms .link { margin-left: auto; align-self: center; }
 .picks { display: grid; gap: 0; }

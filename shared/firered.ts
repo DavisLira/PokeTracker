@@ -24,6 +24,8 @@ export interface Line {
   trade?: boolean
   /** Escolha única no save: o mesmo jogador não pode ter duas linhas do mesmo grupo. */
   group?: 'eevee' | 'dojo' | 'fossil'
+  /** A linha que o NPC pede em troca. */
+  swap?: string
   /** Só existe um por save, então não dá para procurar outro. */
   once?: boolean
 }
@@ -36,8 +38,8 @@ export const LINES: Line[] = [
 
   // 5 estrelas
   { id: 'abra', name: 'Abra', dex: [63, 64, 65], tier: 5, where: 'Rotas 24 e 25, ou Game Corner', trade: true },
-  { id: 'jynx', name: 'Jynx', dex: [124], tier: 5, where: 'Troca com NPC em Cerulean (por um Poliwhirl)', once: true },
-  { id: 'mrmime', name: 'Mr. Mime', dex: [122], tier: 5, where: 'Troca com NPC na Rota 2 (por um Abra)', once: true },
+  { id: 'jynx', name: 'Jynx', dex: [124], tier: 5, where: 'Troca com NPC em Cerulean (por um Poliwhirl)', swap: 'poliwag', once: true },
+  { id: 'mrmime', name: 'Mr. Mime', dex: [122], tier: 5, where: 'Troca com NPC na Rota 2 (por um Abra)', swap: 'abra', once: true },
   { id: 'clefairy', name: 'Clefairy', dex: [35, 36], tier: 5, where: 'Mt. Moon, ou Game Corner' },
   { id: 'vaporeon', name: 'Vaporeon', dex: [133, 134], tier: 5, where: 'Eevee da mansão de Celadon + Pedra da Água', group: 'eevee', once: true },
   { id: 'gastly', name: 'Gastly', dex: [92, 93, 94], tier: 5, where: 'Torre Pokémon, em Lavender', trade: true },
@@ -69,7 +71,7 @@ export const LINES: Line[] = [
   // 3 estrelas
   { id: 'caterpie', name: 'Caterpie', dex: [10, 11, 12], tier: 3, where: 'Floresta de Viridian, Rotas 24 e 25' },
   { id: 'flareon', name: 'Flareon', dex: [133, 136], tier: 3, where: 'Eevee da mansão de Celadon + Pedra do Fogo', group: 'eevee', once: true },
-  { id: 'farfetchd', name: "Farfetch'd", dex: [83], tier: 3, where: 'Troca com NPC em Vermilion (por um Spearow)', once: true },
+  { id: 'farfetchd', name: "Farfetch'd", dex: [83], tier: 3, where: 'Troca com NPC em Vermilion (por um Spearow)', swap: 'spearow', once: true },
   { id: 'goldeen', name: 'Goldeen', dex: [118, 119], tier: 3, where: 'Pescando em Fuchsia e no Safári' },
   { id: 'hitmonchan', name: 'Hitmonchan', dex: [107], tier: 3, where: 'Dojo de Saffron (escolha entre os dois Hitmons)', group: 'dojo', once: true },
   { id: 'hitmonlee', name: 'Hitmonlee', dex: [106], tier: 3, where: 'Dojo de Saffron (escolha entre os dois Hitmons)', group: 'dojo', once: true },
@@ -99,7 +101,7 @@ export const LINES: Line[] = [
   // 1 estrela
   { id: 'chansey', name: 'Chansey', dex: [113], tier: 1, where: 'Zona do Safári (raro)' },
   { id: 'ditto', name: 'Ditto', dex: [132], tier: 1, where: 'Rotas 13, 14 e 15, Mansão de Cinnabar' },
-  { id: 'lickitung', name: 'Lickitung', dex: [108], tier: 1, where: 'Troca com NPC na Rota 18 (por um Golduck)', once: true },
+  { id: 'lickitung', name: 'Lickitung', dex: [108], tier: 1, where: 'Troca com NPC na Rota 18 (por um Golduck)', swap: 'psyduck', once: true },
   { id: 'onix', name: 'Onix', dex: [95], tier: 1, where: 'Túnel de Pedra e Victory Road' },
   { id: 'porygon', name: 'Porygon', dex: [137], tier: 1, where: 'Game Corner de Celadon (9999 fichas)' },
   { id: 'ekans', name: 'Ekans', dex: [23, 24], tier: 1, where: 'Rotas 4, 8, 9, 10 e 11' },

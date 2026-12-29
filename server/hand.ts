@@ -35,6 +35,7 @@ function handSave(me: Player, now: number): SaveSnapshot {
     party: [],
     boxed: null,
     picks: {},
+    outside: null,
   }
   me.save.at = now
   return me.save

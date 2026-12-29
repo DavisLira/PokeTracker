@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEFAULT_SETTINGS } from '../shared/rules.ts'
-import { parseSave } from '../shared/save.ts'
+import { notAllowed, parseSave } from '../shared/save.ts'
 import type { Action, FaintRule, HandMon, Pick, RoomState, Settings } from '../shared/types.ts'
 import { applyAction, applySave, createRoom, currentTurn, join } from '../server/room.ts'
 import { emptyFile, writeSave } from './save-file.ts'
@@ -191,6 +191,38 @@ test('save: registra insígnias, tempo, capturas e time, sem ressuscitar ningué
 
   applyAction(room, 'a', { type: 'quit' })
   assert.throws(() => applySave(room, 'a', parseSave(file)), /fora/)
+})
+
+test('save: conta o mais forte da linha e avisa do que não podia capturar', () => {
+  const room = running({ faint: 'refind' })
+  const me = player(room, 'a')
+  const lines = ['charmander', 'pidgey', 'jynx']
+  me.picks = me.picks.slice(0, 3).map((p, i) => ({ ...p, line: lines[i]! }))
+  const mon = (dex: number, level: number) => ({ dex, level, nickname: '', experience: level ** 3 })
+  const send = (party: ReturnType<typeof mon>[], box: ReturnType<typeof mon>[]) =>
+    applySave(room, 'a', parseSave(writeSave(emptyFile(), 0, 1, { hours: 1, minutes: 0, badges: [], party, box })))
+  const wrong = () => notAllowed(me, me.save!.outside!).map((m) => m.dex)
+
+  // Poliwhirl vale enquanto falta trocar pelo Jynx; Rattata e Geodude não são dele.
+  send([mon(4, 5), mon(16, 3), mon(19, 4)], [mon(6, 60), mon(61, 25), mon(74, 9)])
+  assert.deepEqual([me.save!.picks.charmander!.dex, me.picks[0]!.inTeam, me.picks[1]!.level], [6, true, 3])
+  assert.deepEqual(wrong(), [19, 74])
+  assert.deepEqual([room.log[0]!.kind, room.log[0]!.value], ['outside', 2])
+  applyAction(room, 'a', { type: 'hmAdd', hm: 4, line: 'geodude' })
+  assert.deepEqual(wrong(), [19])
+
+  // O mesmo aviso não se repete no histórico, e a troca feita deixa de valer.
+  const logged = room.log.filter((e) => e.kind === 'outside').length
+  send([mon(4, 5), mon(19, 4)], [])
+  assert.equal(room.log.filter((e) => e.kind === 'outside').length, logged)
+  send([mon(4, 5), mon(124, 20)], [mon(61, 25)])
+  assert.deepEqual(wrong(), [61])
+
+  // Depois de uma morte, o antigo segue na caixa e vale o novo, do time.
+  applyAction(room, 'a', { type: 'faint', line: 'pidgey' })
+  applyAction(room, 'a', { type: 'caught', line: 'pidgey' })
+  send([mon(4, 5), mon(16, 8)], [mon(18, 40)])
+  assert.equal(me.picks[1]!.level, 8)
 })
 
 test('à mão: detalhes do pokémon, progresso e mochila, até depois de terminar', () => {

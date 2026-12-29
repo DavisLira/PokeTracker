@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { matchPicks, parseSave, type GameSave } from '../shared/save.ts'
+import { matchPicks, notAllowed, outsideOf, parseSave, type GameSave } from '../shared/save.ts'
 import type { Player } from '../shared/types.ts'
-import { BadgeRow, ErrorNote, Sprite, Window, formatMinutes, lineOf } from './ui.tsx'
+import { OutsideList, countSpecies } from './SaveDetails.tsx'
+import { BadgeRow, ErrorNote, Sprite, Window, formatMinutes, lineOf, monName } from './ui.tsx'
 
 export type SendSave = (file: File) => Promise<boolean>
 
@@ -64,6 +65,9 @@ function Found({ player, save, onConfirm, onCancel }: { player: Player; save: Ga
   const inSave = player.picks.filter((p) => picks[p.line])
   const usable = inSave.filter((p) => p.status === 'todo' || p.status === 'ok')
   const lost = inSave.filter((p) => p.status === 'lost')
+  // Como a run fica depois de registrar: quem está no save conta como capturado.
+  const after = { ...player, picks: player.picks.map((p) => (p.status === 'todo' && picks[p.line] ? { ...p, status: 'ok' as const } : p)) }
+  const wrong = notAllowed(after, outsideOf(player, save))
   const older = save.minutes < player.minutes || save.badges.length < player.badges.length
 
   return (
@@ -83,7 +87,7 @@ function Found({ player, save, onConfirm, onCancel }: { player: Player; save: Ga
             return (
               <li key={pick.line}>
                 <Sprite dex={mon.dex} name="" size={40} />
-                <strong>{mon.nickname || lineOf(pick.line).name}</strong>
+                <strong>{mon.nickname || monName(lineOf(pick.line), mon.dex)}</strong>
                 <span className="muted">
                   Nv. {mon.level}
                   {mon.inParty && ', no time'}
@@ -93,6 +97,15 @@ function Found({ player, save, onConfirm, onCancel }: { player: Player; save: Ga
             )
           })}
         </ul>
+      )}
+      {wrong.length > 0 && (
+        <div className="warn">
+          <details open={wrong.length <= 12}>
+            <summary>Não podia capturar: {countSpecies(wrong)}</summary>
+            <OutsideList mons={wrong} />
+          </details>
+          <p>Todos da sala vão ver este aviso. Se algum for só para HM, adicione em “Pokémon de HM”.</p>
+        </div>
       )}
       {lost.length > 0 && (
         <p>

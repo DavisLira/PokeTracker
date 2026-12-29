@@ -3,10 +3,10 @@ import { levelCap } from '../shared/firered.ts'
 import type { LogEntry, Player, RoomView } from '../shared/types.ts'
 import { PlayerSheet } from './PlayerSheet.tsx'
 import type { Act } from './RoomPage.tsx'
-import { SaveCompare } from './SaveDetails.tsx'
+import { SaveCompare, NotAllowedCell, pickDex } from './SaveDetails.tsx'
 import type { SendSave } from './SaveImport.tsx'
 import { RulesSummary } from './SettingsForm.tsx'
-import { BadgeRow, Sprite, Window, formatDate, formatMinutes, lineOf, faceDex } from './ui.tsx'
+import { BadgeRow, Sprite, Window, formatDate, formatMinutes, lineOf, monName } from './ui.tsx'
 
 export function Race({ room, act, sendSave }: { room: RoomView; act: Act; sendSave: SendSave }) {
   // null = comparação; senão, o jogador aberto.
@@ -94,12 +94,12 @@ function Compare({ room, onOpen }: { room: RoomView; onOpen: (id: string) => voi
                   {p.picks
                     .filter((k) => k.inTeam)
                     .map((k) => {
-                      const line = lineOf(k.line)
+                      const dex = pickDex(p, k)
                       const over = room.settings.levelCap && k.level > levelCap(p.badges)
                       return (
                         <li key={k.line}>
-                          <Sprite dex={faceDex(line)} name="" size={40} />
-                          <span>{k.nickname || line.name}</span>
+                          <Sprite dex={dex} name="" size={40} />
+                          <span>{k.nickname || monName(lineOf(k.line), dex)}</span>
                           {k.level > 0 && <span className={over ? 'over' : 'muted'}>Nv. {k.level}</span>}
                         </li>
                       )
@@ -107,6 +107,9 @@ function Compare({ room, onOpen }: { room: RoomView; onOpen: (id: string) => voi
                 </ul>
               ))}
               {row('Capturados', (p) => `${p.picks.filter((k) => k.status === 'ok').length} de ${p.picks.length}`)}
+              {row('Não podia capturar', (p) => (
+                <NotAllowedCell player={p} />
+              ))}
               {row('Mortes', (p) => p.picks.reduce((sum, k) => sum + k.deaths, 0))}
               {row('Tempo de jogo', (p) => (p.minutes ? formatMinutes(p.minutes) : '–'))}
             </tbody>
@@ -161,6 +164,8 @@ function logText(e: LogEntry, room: RoomView): string {
       return room.settings.faint === 'eliminate' ? `${who} foi eliminado do desafio` : `${who} perdeu todos os pokémon e está fora`
     case 'quit':
       return `${who} desistiu do desafio`
+    case 'outside':
+      return `${who} está com ${e.value} ${e.value === 1 ? 'espécie que não podia' : 'espécies que não podia'} capturar`
     case 'draw':
       return `${who} ficou com ${mon}`
   }

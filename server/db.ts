@@ -133,7 +133,10 @@ function readRoom(state: string): RoomState {
   for (const p of room.players) {
     if (typeof p.badges === 'number') p.badges = Array.from({ length: p.badges }, (_, i) => i)
     p.save ??= null
-    if (p.save) p.save.source ??= 'file'
+    if (p.save) {
+      p.save.source ??= 'file'
+      p.save.outside ??= null
+    }
   }
   return room
 }
