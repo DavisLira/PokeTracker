@@ -18,8 +18,8 @@ const STEPS = [
 /** O que é o site, para quem chega sem conta e para quem quer rever as regras. */
 export function Landing({ signedIn }: { signedIn: boolean }) {
   const cta = signedIn ? (
-    <Link href="/" className="button primary">
-      Ir para suas salas
+    <Link href="/salas" className="button primary">
+      Ver suas salas
     </Link>
   ) : (
     <Link href="/criar-conta" className="button primary">
