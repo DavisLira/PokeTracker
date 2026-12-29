@@ -113,7 +113,7 @@ export interface UrnEntry {
 export interface LogEntry {
   at: number
   by: string
-  kind: 'draw' | 'caught' | 'faint' | 'undo' | 'badge' | 'finish' | 'out' | 'quit' | 'outside'
+  kind: 'draw' | 'caught' | 'faint' | 'undo' | 'badge' | 'finish' | 'out' | 'quit' | 'outside' | 'left' | 'kicked' | 'host'
   line?: string
   value?: number
 }
@@ -162,6 +162,8 @@ export type Action =
   | { type: 'settings'; settings: Settings }
   | { type: 'leave' }
   | { type: 'kick'; playerId: string }
+  | { type: 'host'; playerId: string }
+  | { type: 'delete' }
   | { type: 'urnAdd'; line: string }
   | { type: 'urnRemove'; line: string }
   | { type: 'urnFill' }

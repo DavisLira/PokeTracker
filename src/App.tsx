@@ -3,6 +3,7 @@ import { api, type Me } from './api.ts'
 import { Auth } from './Auth.tsx'
 import { Home, NewRoom } from './Home.tsx'
 import { RoomPage } from './RoomPage.tsx'
+import { Landing } from './Landing.tsx'
 import { Link, navigate, usePath } from './router.tsx'
 import { ErrorNote } from './ui.tsx'
 
@@ -21,12 +22,18 @@ export function App() {
     navigate('/')
   }
 
+  const enter = (user: Me) => {
+    setMe(user)
+    if (path === '/entrar' || path === '/criar-conta') navigate('/')
+  }
+
   const roomCode = /^\/sala\/([a-z0-9]{6})\/?$/i.exec(path)?.[1]?.toUpperCase()
 
   let page
   if (error) page = <ErrorNote>{error}</ErrorNote>
   else if (me === undefined) page = <p className="loading">Carregando…</p>
-  else if (me === null) page = <Auth onDone={setMe} invited={Boolean(roomCode)} />
+  else if (path === '/como-funciona' || (me === null && path === '/')) page = <Landing signedIn={me !== null} />
+  else if (me === null) page = <Auth key={path} onDone={enter} invited={Boolean(roomCode)} creating={Boolean(roomCode) || path === '/criar-conta'} />
   else if (roomCode) page = <RoomPage key={roomCode} code={roomCode} onSignedOut={() => setMe(null)} />
   else if (path === '/nova') page = <NewRoom />
   else page = <Home />
@@ -38,6 +45,11 @@ export function App() {
           <img src="/ball.svg" alt="" width={28} height={28} />
           PokeTracker
         </Link>
+        {me === null && path !== '/entrar' && (
+          <Link href="/entrar" className="topbar-link">
+            Entrar
+          </Link>
+        )}
         {me && (
           <div className="row">
             <span className="topbar-user">{me.username}</span>
@@ -48,7 +60,12 @@ export function App() {
         )}
       </header>
       <main>{page}</main>
-      <footer>Projeto de fãs, sem ligação com a Nintendo. Sprites do PokeAPI.</footer>
+      <footer>
+        <p>
+          <Link href="/como-funciona">Como funciona</Link>
+        </p>
+        <p>Projeto de fãs, sem ligação com a Nintendo. Sprites do PokeAPI.</p>
+      </footer>
     </>
   )
 }

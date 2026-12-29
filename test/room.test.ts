@@ -70,6 +70,52 @@ test('Urna: só quem colocou ou o dono tira, e proibir trocas limpa a Urna', () 
   assert.equal(room.hostId, 'b')
 })
 
+test('sair e expulsar: em qualquer vez do sorteio, os outros terminam com tudo que era deles', () => {
+  for (let turn = 0; turn <= 16; turn++) {
+    for (const id of players) {
+      const room = lobby({ perPlayer: 4 })
+      applyAction(room, 'a', { type: 'urnFill' })
+      applyAction(room, 'a', { type: 'start' })
+      const sealed = structuredClone(room.sealed!)
+      while (room.turn < turn) applyAction(room, 'a', { type: 'draw', turn: room.turn })
+      const next = room.sealed && currentTurn(room).player.id
+      applyAction(room, 'a', id === 'a' ? { type: 'leave' } : { type: 'kick', playerId: id })
+      if (next && next !== id && room.sealed) assert.equal(currentTurn(room).player.id, next)
+      const host = room.hostId
+      while (room.sealed) applyAction(room, host, { type: 'draw', turn: room.turn })
+      applyAction(room, host, { type: 'begin' })
+      assert.equal(room.players.length, 3)
+      for (const p of room.players) assert.deepEqual(p.picks.map((k) => k.line), sealed[p.id])
+    }
+  }
+})
+
+test('sala: dono expulsa, passa e exclui; a vitória de quem sai continua valendo', () => {
+  const room = running()
+  refuses(room, 'b', { type: 'kick', playerId: 'c' }, /dono/)
+  refuses(room, 'b', { type: 'delete' }, /dono/)
+  refuses(room, 'b', { type: 'host', playerId: 'b' }, /dono/)
+  refuses(room, 'a', { type: 'kick', playerId: 'a' }, /Sair da sala/)
+  refuses(room, 'a', { type: 'kick', playerId: 'x' }, /não está mais/)
+
+  allBadges(room, 'b')
+  applyAction(room, 'b', { type: 'finish' })
+  applyAction(room, 'b', { type: 'leave' })
+  assert.deepEqual([room.winnerId, room.log[0]!.kind, room.status], ['b', 'left', 'running'])
+
+  applyAction(room, 'a', { type: 'host', playerId: 'c' })
+  refuses(room, 'a', { type: 'kick', playerId: 'd' }, /dono/)
+  allBadges(room, 'c')
+  applyAction(room, 'c', { type: 'finish' })
+  applyAction(room, 'c', { type: 'kick', playerId: 'a' })
+  refuses(room, 'a', { type: 'time', minutes: 1 }, /não está nesta sala/)
+  assert.equal(room.winnerId, 'b')
+  applyAction(room, 'c', { type: 'kick', playerId: 'd' })
+  assert.equal(room.status, 'finished', 'só sobrou quem já terminou')
+  applyAction(room, 'c', { type: 'delete' })
+  assert.equal(room.players.length, 0)
+})
+
 test('time: até 6, inicial fixo, só capturados', () => {
   const room = running()
   const me = player(room, 'a')

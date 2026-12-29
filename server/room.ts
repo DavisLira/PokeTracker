@@ -79,14 +79,25 @@ export function applyAction(room: RoomState, userId: string, action: Action, now
       return
     }
     case 'leave':
-      inLobby(room)
-      removePlayer(room, userId)
+      removePlayer(room, me, 'left', now)
       return
     case 'kick':
-      inLobby(room)
       hostOnly(isHost)
       if (action.playerId === userId) throw new UserError('Para sair, use “Sair da sala”.')
-      removePlayer(room, action.playerId)
+      removePlayer(room, member(room, action.playerId), 'kicked', now)
+      return
+    case 'host': {
+      hostOnly(isHost)
+      const next = member(room, action.playerId)
+      if (next === me) return
+      room.hostId = next.id
+      if (room.status !== 'lobby') logger(room, next, now)('host')
+      return
+    }
+    case 'delete':
+      hostOnly(isHost)
+      // Sem ninguém dentro, a sala é apagada ao salvar.
+      room.players = []
       return
     case 'urnAdd': {
       inLobby(room)
@@ -356,8 +367,36 @@ function hostOnly(isHost: boolean): void {
   if (!isHost) throw new UserError('Só o dono da sala pode fazer isso.', 403)
 }
 
-function removePlayer(room: RoomState, id: string): void {
-  room.players = room.players.filter((p) => p.id !== id)
-  room.urn = room.urn.filter((e) => e.by !== id)
-  if (room.hostId === id && room.players[0]) room.hostId = room.players[0].id
+function member(room: RoomState, id: unknown): Player {
+  const player = room.players.find((p) => p.id === id)
+  if (!player) throw new UserError('Essa pessoa não está mais na sala.', 409)
+  return player
+}
+
+/** Tira alguém em qualquer fase. O que a pessoa fez some, mas uma vitória continua valendo. */
+function removePlayer(room: RoomState, player: Player, kind: 'left' | 'kicked', now: number): void {
+  const n = room.players.length
+  const seat = room.players.indexOf(player)
+  room.players = room.players.filter((p) => p !== player)
+  const heir = room.players[0]
+  if (!heir) return
+
+  if (room.status === 'lobby') {
+    room.urn = room.urn.filter((e) => e.by !== player.id)
+  } else {
+    logger(room, player, now)(kind)
+  }
+  if (room.status === 'draft') {
+    // A vez continua com quem estava, ou passa para o próximo se era de quem saiu.
+    const round = Math.floor(room.turn / n)
+    const at = room.turn % n
+    room.turn = round * (n - 1) + (seat < at ? at - 1 : at)
+    if (room.sealed) delete room.sealed[player.id]
+    if (room.turn === room.players.length * room.settings.perPlayer) room.sealed = null
+  }
+  if (room.hostId === player.id) {
+    room.hostId = heir.id
+    if (room.status !== 'lobby') logger(room, heir, now)('host')
+  }
+  if (room.status === 'running') closeIfOver(room)
 }

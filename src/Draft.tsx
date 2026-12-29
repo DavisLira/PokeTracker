@@ -15,14 +15,15 @@ export function Draft({ room, act }: { room: RoomView; act: Act }) {
   const [sending, setSending] = useState(false)
 
   // Mostra a Poké Ball balançando sempre que alguém sorteia, em todas as telas.
-  const last = room.log[0]
-  const [shownTurn, setShownTurn] = useState(room.turn)
-  const hidden = shownTurn !== room.turn
+  const last = room.log.find((e) => e.kind === 'draw')
+  const drawId = last ? `${last.at} ${last.line}` : ''
+  const [shown, setShown] = useState(drawId)
+  const hidden = shown !== drawId
   useEffect(() => {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const timer = setTimeout(() => setShownTurn(room.turn), calm ? 0 : SHAKE_MS)
+    const timer = setTimeout(() => setShown(drawId), calm ? 0 : SHAKE_MS)
     return () => clearTimeout(timer)
-  }, [room.turn])
+  }, [drawId])
 
   const send = async (action: Action) => {
     setSending(true)
@@ -40,7 +41,7 @@ export function Draft({ room, act }: { room: RoomView; act: Act }) {
           {hidden ? (
             <img src="/ball.svg" alt="Sorteando" className="ball shake" width={96} height={96} />
           ) : drawn && last ? (
-            <div className="reveal" key={room.turn}>
+            <div className="reveal" key={drawId}>
               <div className="reveal-line">
                 {drawn.dex.map((dex) => (
                   <Sprite key={dex} dex={dex} name="" size={128} />
