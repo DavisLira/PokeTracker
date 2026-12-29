@@ -1,8 +1,8 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react'
 import { ABILITIES, ITEMS, MOVES, NATURES, PLACES, TM_MOVES } from '../shared/gamedata.ts'
-import { natureEffect, speciesName } from '../shared/save.ts'
-import type { HallMon, Pick, Player, Pocket, RoomView, SaveMon, SaveSnapshot } from '../shared/types.ts'
-import { Sprite, Window, faceDex, formatDate, formatMinutes, lineOf } from './ui.tsx'
+import { natureEffect, notAllowed, speciesName } from '../shared/save.ts'
+import type { OutsideMon, Pick, Player, Pocket, RoomView, SaveMon, SaveSnapshot } from '../shared/types.ts'
+import { Sprite, Window, faceDex, formatDate, formatMinutes, lineOf, monName } from './ui.tsx'
 
 export const STATS = ['HP', 'Ataque', 'Defesa', 'Velocidade', 'Ataque especial', 'Defesa especial']
 const POCKETS: [Pocket, string][] = [
@@ -38,19 +38,16 @@ function natureText(nature: number | null): string {
   return up === down ? `${NATURES[nature]} (neutra)` : `${NATURES[nature]} (mais ${STATS[up]!.toLowerCase()}, menos ${STATS[down]!.toLowerCase()})`
 }
 
-/** O que se sabe de um pokémon do sorteio. À mão, apelido, nível e time são os da run. */
+/** O que se sabe de um pokémon do sorteio. Apelido, nível e time são os da run, que dá para mudar depois do save. */
 export function pickDetails(player: Player, pick: Pick): SaveMon | undefined {
   const mon = player.save?.picks[pick.line]
-  if (!mon || player.save?.source === 'file') return mon
-  return { ...mon, nickname: pick.nickname, level: pick.level, inParty: pick.inTeam }
+  return mon && { ...mon, nickname: pick.nickname, level: pick.level, inParty: pick.inTeam }
 }
 
-/** O time: o do arquivo do save ou, para quem marca à mão, o da run. */
-function partyOf(player: Player): (HallMon & { moves: number[] })[] {
-  if (player.save?.source === 'file') return player.save.party
-  return player.picks
-    .filter((p) => p.inTeam)
-    .map((p) => pickDetails(player, p) ?? { dex: faceDex(lineOf(p.line)), level: p.level, nickname: p.nickname, moves: [] })
+/** A evolução em que o pokémon está; quem ainda precisa ser capturado aparece como no sorteio. */
+export function pickDex(player: Player, pick: Pick): number {
+  const evolved = pick.status === 'ok' || pick.status === 'dead' ? player.save?.picks[pick.line]?.dex : undefined
+  return evolved ?? faceDex(lineOf(pick.line))
 }
 
 /** Golpes, natureza e atributos de um pokémon. */
@@ -99,16 +96,18 @@ export function MonDetails({ mon }: { mon: SaveMon }) {
   )
 }
 
+const teamOf = (player: Player) => player.picks.filter((p) => p.inTeam)
+
 const isPick = (save: SaveSnapshot, mon: SaveMon) => Object.values(save.picks).some((p) => JSON.stringify(p) === JSON.stringify(mon))
 
-/** No perfil do jogador: quem está no time sem ser do sorteio, e a mochila. */
+/** No perfil do jogador: quem está no time do save sem contar para a run, e a mochila. */
 export function SaveWindow({ save }: { save: SaveSnapshot }) {
   const others = save.party.filter((m) => !isPick(save, m))
   return (
     <Window title={save.source === 'file' ? 'No último save' : 'Mochila'} aside={<span className="count">{formatDate(save.at)}</span>}>
       {others.length > 0 && (
         <>
-          <h3>No time, fora do sorteio</h3>
+          <h3>Outros no time do save</h3>
           <div className="save-mons">
             {others.map((mon, i) => (
               <details key={i}>
@@ -142,6 +141,62 @@ export function SaveWindow({ save }: { save: SaveSnapshot }) {
         </details>
       ))}
     </Window>
+  )
+}
+
+/** Uma linha por espécie, com todos os níveis. */
+export function OutsideList({ mons }: { mons: OutsideMon[] }) {
+  const species = new Map<number, OutsideMon[]>()
+  for (const mon of mons) species.set(mon.dex, [...(species.get(mon.dex) ?? []), mon])
+  return (
+    <ul className="found-mons">
+      {[...species].map(([dex, group]) => (
+        <li key={dex}>
+          <Sprite dex={dex} name="" size={40} />
+          <strong>{speciesName(dex)}</strong>
+          <span className="muted">
+            {group.length > 1 ? `×${group.length}, até nv. ${Math.max(...group.map((m) => m.level))}` : `Nv. ${group[0]!.level}`}
+            {group.some((m) => m.inParty) ? ', no time' : ', no PC'}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export const countSpecies = (mons: OutsideMon[]) => {
+  const n = new Set(mons.map((m) => m.dex)).size
+  return n === 1 ? '1 espécie' : `${n} espécies`
+}
+
+/** Na página do jogador: o aviso de que o save tem pokémon que não são dele. */
+export function NotAllowedWindow({ player, mine }: { player: Player; mine: boolean }) {
+  const mons = notAllowed(player, player.save?.outside ?? [])
+  if (mons.length === 0) return null
+  return (
+    <Window title="Não podia capturar" aside={<span className="count">{countSpecies(mons)}</span>}>
+      <p className="warn">
+        O último save tem pokémon que não são do {mine ? 'seu sorteio' : 'sorteio deste jogador'}.
+        {mine && ' Se algum for só para HM, adicione em “Pokémon de HM” e ele sai desta lista. Se soltou ou trocou, envie o save de novo.'}
+      </p>
+      <details open={mons.length <= 12}>
+        <summary>Ver quais são</summary>
+        <OutsideList mons={mons} />
+      </details>
+    </Window>
+  )
+}
+
+/** Na comparação. Quem não enviou o save não tem como ser conferido. */
+export function NotAllowedCell({ player }: { player: Player }) {
+  if (!player.save?.outside) return <span className="muted">–</span>
+  const mons = notAllowed(player, player.save.outside)
+  if (mons.length === 0) return 'Nenhum'
+  return (
+    <details>
+      <summary className="over">{countSpecies(mons)}</summary>
+      <OutsideList mons={mons} />
+    </details>
   )
 }
 
@@ -193,20 +248,20 @@ export function SaveCompare({ room, players }: { room: RoomView; players: Player
             {row('Treinador', (s) => s.trainer || '–')}
             {playerRow('Time e golpes', (p) => (
               <ul className="team-cell">
-                {partyOf(p).map((m, i) => (
-                  <li key={i}>
-                    <Sprite dex={m.dex} name="" size={40} />
+                {teamOf(p).map((k) => (
+                  <li key={k.line}>
+                    <Sprite dex={pickDex(p, k)} name="" size={40} />
                     <div>
-                      <strong>{m.nickname || speciesName(m.dex)}</strong> {m.level > 0 && <span className="muted">Nv. {m.level}</span>}
+                      <strong>{k.nickname || monName(lineOf(k.line), pickDex(p, k))}</strong> {k.level > 0 && <span className="muted">Nv. {k.level}</span>}
                       <br />
-                      <small>{moveNames(m)}</small>
+                      <small>{moveNames(pickDetails(p, k) ?? { moves: [] })}</small>
                     </div>
                   </li>
                 ))}
               </ul>
             ))}
             {playerRow('Nível médio do time', (p) => {
-              const levels = partyOf(p).map((m) => m.level).filter((level) => level > 0)
+              const levels = teamOf(p).map((k) => k.level).filter((level) => level > 0)
               return levels.length ? Math.round(levels.reduce((a, b) => a + b) / levels.length) : '–'
             })}
             {row('Venceu a Elite', (s) => (s.clearedAt === null ? 'Ainda não' : `Com ${formatMinutes(s.clearedAt)}`))}

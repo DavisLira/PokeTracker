@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BADGES, HMS, LINE, badgeUrl, lineHms, spriteUrl, type Line, type Tier } from '../shared/firered.ts'
+import { speciesName } from '../shared/save.ts'
 
 export function Sprite({ dex, name, size = 64 }: { dex: number; name: string; size?: number }) {
   const [failed, setFailed] = useState(false)
@@ -17,6 +18,8 @@ export function Sprite({ dex, name, size = 64 }: { dex: number; name: string; si
 
 /** A forma que dá nome à linha: o primeiro estágio, ou a evolução escolhida do Eevee. */
 export const faceDex = (line: Line) => (line.group === 'eevee' ? line.dex.at(-1)! : line.dex[0]!)
+/** O nome da linha ou, se evoluiu, o da espécie atual. */
+export const monName = (line: Line, dex: number) => (dex === faceDex(line) ? line.name : speciesName(dex))
 
 /** A imagem de uma insígnia; apagada quando ainda não foi conquistada. */
 export function Badge({ badge, has, size }: { badge: number; has: boolean; size: number }) {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { BADGES, HMS, LINE, lineHms } from '../shared/firered.ts'
 import { MAX_PLAYERS, TEAM_SIZE, allowedLines, urnReady } from '../shared/rules.ts'
-import { matchPicks, type GameSave } from '../shared/save.ts'
+import { matchPicks, notAllowed, outsideOf, type GameSave } from '../shared/save.ts'
 import type { Action, LogEntry, Pick, Player, RoomState, Settings } from '../shared/types.ts'
 import { fillUrn, sealDraft, shuffle } from './draft.ts'
 import { UserError } from './errors.ts'
@@ -278,7 +278,8 @@ export function applySave(room: RoomState, userId: string, save: GameSave, now =
   const log = logger(room, me, now)
   const { minutes, badges, mons: _all, ...rest } = save
   const picks = matchPicks(me, save)
-  me.save = { ...rest, source: 'file', at: now, picks }
+  const before = speciesNotAllowed(me)
+  me.save = { ...rest, source: 'file', at: now, picks, outside: outsideOf(me, save) }
   setBadges(me, badges, log)
   setMinutes(me, minutes)
 
@@ -295,7 +296,12 @@ export function applySave(room: RoomState, userId: string, save: GameSave, now =
   }
   const starter = me.picks.find((p) => LINE.get(p.line)!.starter)!
   if (starter.status === 'ok' && !starter.inTeam) seatStarter(me, starter)
+
+  const wrong = speciesNotAllowed(me)
+  if ([...wrong].some((dex) => !before.has(dex))) log('outside', { value: wrong.size })
 }
+
+const speciesNotAllowed = (me: Player) => new Set(notAllowed(me, me.save?.outside ?? []).map((m) => m.dex))
 
 function setBadges(me: Player, badges: number[], log: Log): void {
   if (!badges.every((b) => isInt(b, 0, BADGES.length - 1))) throw new UserError('Insígnias inválidas.')

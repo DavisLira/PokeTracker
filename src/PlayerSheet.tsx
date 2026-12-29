@@ -4,9 +4,9 @@ import { TEAM_SIZE } from '../shared/rules.ts'
 import type { Pick, Player, RoomView, SaveMon } from '../shared/types.ts'
 import type { Act } from './RoomPage.tsx'
 import { HandWindow, MonForm, NameLists } from './HandForms.tsx'
-import { MonDetails, SaveWindow, pickDetails } from './SaveDetails.tsx'
+import { MonDetails, NotAllowedWindow, SaveWindow, pickDetails, pickDex } from './SaveDetails.tsx'
 import { SaveImport, type SendSave } from './SaveImport.tsx'
-import { Badge, Confirm, HmTags, Sprite, Stars, Window, formatMinutes, lineOf, faceDex } from './ui.tsx'
+import { Badge, Confirm, HmTags, Sprite, Stars, Window, formatMinutes, lineOf, monName, faceDex } from './ui.tsx'
 
 const STATUS_TEXT = { todo: 'A procurar', ok: 'Capturado', lost: 'Procurar outro', dead: 'Fora do desafio' } as const
 
@@ -54,6 +54,8 @@ export function PlayerSheet({ room, player, act: roomAct, sendSave }: { room: Ro
       {edit && <NameLists />}
       {edit && <SaveImport player={player} send={sendSave} />}
 
+      <NotAllowedWindow player={player} mine={Boolean(roomAct)} />
+
       <Window title="Pokémon" aside={<span className="count">Time {team.length} de {TEAM_SIZE}</span>}>
         <ul className="picks">
           {[...player.picks]
@@ -62,6 +64,7 @@ export function PlayerSheet({ room, player, act: roomAct, sendSave }: { room: Ro
               <PickRow
                 key={pick.line}
                 pick={pick}
+                dex={pickDex(player, pick)}
                 details={pickDetails(player, pick)}
                 byHand={byHand}
                 edit={edit}
@@ -106,17 +109,19 @@ function faintText(pick: Pick, room: RoomView): string {
   return `Você vai precisar capturar outro. ${end}`
 }
 
-function PickRow({ pick, details, byHand, edit, cap, teamFull, act, undo, onFaint }: { pick: Pick; details?: SaveMon; byHand: boolean; edit: Act | null; cap: number | null; teamFull: boolean; act: Act | null; undo: (() => void) | null; onFaint: () => void }) {
+function PickRow({ pick, dex, details, byHand, edit, cap, teamFull, act, undo, onFaint }: { pick: Pick; dex: number; details?: SaveMon; byHand: boolean; edit: Act | null; cap: number | null; teamFull: boolean; act: Act | null; undo: (() => void) | null; onFaint: () => void }) {
   const line = lineOf(pick.line)
+  const name = monName(line, dex)
   const [editing, setEditing] = useState(false)
   const over = cap !== null && pick.level > cap
   return (
     <li className={`pick pick-${pick.status}`}>
-      <Sprite dex={details?.dex ?? faceDex(line)} name="" />
+      <Sprite dex={dex} name="" />
       <div className="pick-info">
         <p className="pick-name">
-          <strong>{pick.nickname || line.name}</strong>
-          {pick.nickname && <span className="muted">{line.name}</span>}
+          <strong>{pick.nickname || name}</strong>
+          {pick.nickname && <span className="muted">{name}</span>}
+          {name !== line.name && <span className="muted">(linha: {line.name})</span>}
           {pick.level > 0 && <span className={over ? 'over' : ''}>Nv. {pick.level}{over && ` (cap ${cap})`}</span>}
           {pick.inTeam && <span className="tag">No time</span>}
         </p>

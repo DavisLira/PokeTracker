@@ -49,6 +49,8 @@ export type Pocket = 'items' | 'balls' | 'tms' | 'berries' | 'key' | 'pc'
 /** O que o jogador escreve sobre um pokémon quando não tem o arquivo do save. */
 export type HandMon = Omit<SaveMon, 'level' | 'nickname' | 'inParty' | 'ivs' | 'evs'>
 
+export type OutsideMon = Omit<HallMon, 'nickname'> & { inParty: boolean }
+
 export interface HallMon {
   dex: number
   level: number
@@ -56,7 +58,7 @@ export interface HallMon {
 }
 
 /** O resto do progresso que dá para ver no jogo e escrever à mão. */
-export type HandProfile = Omit<SaveSnapshot, 'source' | 'at' | 'champion' | 'trainers' | 'stats' | 'bag' | 'party' | 'boxed' | 'picks'>
+export type HandProfile = Omit<SaveSnapshot, 'source' | 'at' | 'champion' | 'trainers' | 'stats' | 'bag' | 'party' | 'boxed' | 'picks' | 'outside'>
 
 /** Os detalhes do progresso: do último arquivo enviado, ou escritos à mão. */
 export interface SaveSnapshot {
@@ -79,6 +81,8 @@ export interface SaveSnapshot {
   boxed: number | null
   /** Os do sorteio, pela linha. */
   picks: Record<string, SaveMon>
+  /** Todos os que não são das linhas do jogador; null quando não veio do arquivo. */
+  outside: OutsideMon[] | null
 }
 
 export interface HmHelper {
@@ -109,7 +113,7 @@ export interface UrnEntry {
 export interface LogEntry {
   at: number
   by: string
-  kind: 'draw' | 'caught' | 'faint' | 'undo' | 'badge' | 'finish' | 'out' | 'quit'
+  kind: 'draw' | 'caught' | 'faint' | 'undo' | 'badge' | 'finish' | 'out' | 'quit' | 'outside'
   line?: string
   value?: number
 }
